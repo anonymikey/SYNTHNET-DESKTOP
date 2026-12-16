@@ -1,11 +1,11 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const requestLink = require('../api/operator/auth/request-link');
-const verifyLink = require('../api/operator/auth/verify-link');
-const session = require('../api/operator/auth/session');
-const refresh = require('../api/operator/auth/refresh');
-const signOut = require('../api/operator/auth/sign-out');
+const requestLink = require('../server/api/operator/auth/request-link');
+const verifyLink = require('../server/api/operator/auth/verify-link');
+const session = require('../server/api/operator/auth/session');
+const refresh = require('../server/api/operator/auth/refresh');
+const signOut = require('../server/api/operator/auth/sign-out');
 function responseRecorder() { return { headers: {}, statusCode: 200, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; }
 const previous = { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, service: process.env.SUPABASE_SERVICE_ROLE_KEY, site: process.env.SITE_URL };
 function env() { process.env.SUPABASE_URL = 'https://test-project.supabase.co'; process.env.SUPABASE_ANON_KEY = 'public-anon-test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-test'; process.env.SITE_URL = 'https://synthnet.example'; }

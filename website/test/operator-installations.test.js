@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const list = require('../api/operator/installations');
-const revokeOwner = require('../api/operator/installations/revoke');
-const revokeDevice = require('../api/operator/device-link/revoke');
+const list = require('../server/api/operator/installations');
+const revokeOwner = require('../server/api/operator/installations/revoke');
+const revokeDevice = require('../server/api/operator/device-link/revoke');
 function responseRecorder() { return { headers: {}, statusCode: 200, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; }
 const previous = { url: process.env.SUPABASE_URL, anon: process.env.SUPABASE_ANON_KEY, service: process.env.SUPABASE_SERVICE_ROLE_KEY };
 function env() { process.env.SUPABASE_URL = 'https://test-project.supabase.co'; process.env.SUPABASE_ANON_KEY = 'public-anon-test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'server-only-test'; }

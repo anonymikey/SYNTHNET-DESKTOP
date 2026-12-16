@@ -2,11 +2,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const github = require('../api/_github');
-const latest = require('../api/latest');
-const releases = require('../api/releases');
-const download = require('../api/download');
-const waitlist = require('../api/waitlist');
+const github = require('../server/api/_github');
+const latest = require('../server/api/latest');
+const releases = require('../server/api/releases');
+const download = require('../server/api/download');
+const waitlist = require('../server/api/waitlist');
 
 function responseRecorder() { return { headers: {}, statusCode: 200, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(value) { this.body = value; return this; }, redirect(code, location) { this.statusCode = code; this.location = location; return this; } }; }
 

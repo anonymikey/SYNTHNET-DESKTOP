@@ -3,10 +3,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const db = require('../api/operator/_supabase');
-const checkout = require('../api/operator/billing/courtney/checkout');
-const status = require('../api/operator/billing/courtney/status');
-const courtney = require('../api/operator/billing/_courtney-operator');
+const db = require('../server/api/operator/_supabase');
+const checkout = require('../server/api/operator/billing/courtney/checkout');
+const status = require('../server/api/operator/billing/courtney/status');
+const courtney = require('../server/api/operator/billing/_courtney-operator');
 
 const root = path.join(__dirname, '..', '..');
 const operatorId = '11111111-1111-4111-8111-111111111111';

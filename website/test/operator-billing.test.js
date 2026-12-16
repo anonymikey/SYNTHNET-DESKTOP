@@ -4,10 +4,10 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const checkout = require('../api/operator/billing/checkout');
-const verify = require('../api/operator/billing/verify');
-const webhook = require('../api/operator/billing/webhook');
-const paystack = require('../api/operator/billing/_paystack');
+const checkout = require('../server/api/operator/billing/checkout');
+const verify = require('../server/api/operator/billing/verify');
+const webhook = require('../server/api/operator/billing/webhook');
+const paystack = require('../server/api/operator/billing/_paystack');
 
 function responseRecorder() { return { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; }
 const oldEnv = { SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY, PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY, PAYSTACK_OPERATOR_BILLING_ENABLED: process.env.PAYSTACK_OPERATOR_BILLING_ENABLED, PAYSTACK_LIVE_BILLING_ENABLED: process.env.PAYSTACK_LIVE_BILLING_ENABLED, VERCEL_ENV: process.env.VERCEL_ENV, SITE_URL: process.env.SITE_URL };

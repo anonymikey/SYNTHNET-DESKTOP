@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const start = require('../api/operator/device-link/start');
-const approve = require('../api/operator/device-link/approve');
-const poll = require('../api/operator/device-link/poll');
+const start = require('../server/api/operator/device-link/start');
+const approve = require('../server/api/operator/device-link/approve');
+const poll = require('../server/api/operator/device-link/poll');
 
 function responseRecorder() {
   return { headers: {}, statusCode: 200, setHeader(key, value) { this.headers[key] = value; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };

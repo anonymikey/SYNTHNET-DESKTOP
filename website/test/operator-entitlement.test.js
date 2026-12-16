@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const sync = require('../api/operator/entitlement/sync');
+const sync = require('../server/api/operator/entitlement/sync');
 const { verifyEntitlementToken } = require('../../electron/managed-entitlement');
 
 const userId = '11111111-1111-4111-8111-111111111111';

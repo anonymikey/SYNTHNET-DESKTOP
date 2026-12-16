@@ -8,10 +8,21 @@ function json(res, status, body) {
   return res.status(status).json(body);
 }
 
-async function readBody(req) {
+async function readBody(req, maxBytes = 8192) {
   if (req.body && typeof req.body === 'object') return req.body;
-  let raw = '';
-  for await (const chunk of req) raw += chunk;
+  if (typeof req.body === 'string') {
+    if (Buffer.byteLength(req.body) > maxBytes) return null;
+    try { return JSON.parse(req.body || '{}'); } catch { return null; }
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+    size += bytes.length;
+    if (size > maxBytes) return null;
+    chunks.push(bytes);
+  }
+  const raw = Buffer.concat(chunks, size).toString('utf8');
   if (!raw) return {};
   try { return JSON.parse(raw); } catch { return null; }
 }

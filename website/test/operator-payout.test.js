@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const payout = require('../api/operator/payout-account');
-const adminPayout = require('../api/operator/admin/payout-accounts');
-const security = require('../api/operator/_payout-security');
+const payout = require('../server/api/operator/payout-account');
+const adminPayout = require('../server/api/operator/admin/payout-accounts');
+const security = require('../server/api/operator/_payout-security');
 
 function responseRecorder() { return { headers: {}, statusCode: 200, setHeader(k, v) { this.headers[k] = v; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; }
 function jsonResponse(data, status = 200) { return { ok: status >= 200 && status < 300, status, async json() { return data; } }; }

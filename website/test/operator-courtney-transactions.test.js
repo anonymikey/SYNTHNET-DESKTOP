@@ -1,8 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const db = require('../api/operator/_supabase');
-const flow = require('../api/operator/courtney/_transactions');
+const db = require('../server/api/operator/_supabase');
+const flow = require('../server/api/operator/courtney/_transactions');
 
 const token = 'T'.repeat(43);
 const installationId = '22222222-2222-4222-8222-222222222222';
