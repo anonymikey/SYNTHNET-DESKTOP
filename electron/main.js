@@ -1,8 +1,12 @@
-const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, shell, clipboard, safeStorage } = require('electron');
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const updater = require('./updater');
 const { isAllowedExternalUrl } = require('./external-links');
+const { createSecureOperatorStore } = require('./secure-operator-store');
+const { createDeviceLinkClient } = require('./device-link');
+const { canStartManagedTransaction } = require('./managed-entitlement');
+const { runSecureStorageSmoke } = require('./secure-storage-smoke');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAppUserModelId('com.synthnet.hotspot');
@@ -17,6 +21,7 @@ const WEBSITE_URL = 'https://synthnetdesktop.anonymiketech.space';
 const DEVELOPER_EMAIL = 'anonymiketech@gmail.com';
 
 let win = null, tray = null, quitting = false, port = 80, updateTimer = null;
+let operatorStore = null, activeLinkController = null, linkStarting = false;
 const UPDATE_MARKER = () => path.join(app.getPath('userData'), '.last-update-notified');
 const RUNNING_VERSION_MARKER = () => path.join(app.getPath('userData'), '.last-running-version');
 
@@ -57,6 +62,110 @@ function rememberRunningVersion(version) { try { fs.writeFileSync(RUNNING_VERSIO
 function openReleasePage(version) { shell.openExternal(`${WEBSITE_URL}/release?version=${encodeURIComponent(version)}&from=update`).catch(() => {}); }
 function openStatusPage() { shell.openExternal(`${WEBSITE_URL}/status?from=app&appVersion=${encodeURIComponent(app.getVersion())}&platform=${encodeURIComponent(process.platform)}&arch=${encodeURIComponent(process.arch)}`).catch(() => {}); }
 function openApprovedExternal(url) { if (isAllowedExternalUrl(url)) shell.openExternal(url).catch(() => {}); }
+
+function accountErrorMessage(error) {
+  if (error?.message === 'secure_storage_unavailable' || error?.message === 'secure_storage_failed') return 'SYNTHNET could not safely protect the operator credential on this computer. No credential was kept. Check Windows account protection and try again.';
+  if (error?.message === 'device_link_expired') return 'This pairing code expired. Start a new link and approve it within 10 minutes.';
+  if (error?.message === 'device_link_cancelled') return 'The device-link attempt was cancelled. Any unused code will expire automatically.';
+  if (error?.message === 'account_service_unavailable') return 'SYNTHNET could not reach the account service. Check the connection and try again.';
+  if (error?.message === 'device_link_no_longer_available') return 'This pairing request is no longer available. Start a new link.';
+  return 'SYNTHNET could not complete the account action. Please try again.';
+}
+
+async function startOperatorLink() {
+  if (linkStarting || activeLinkController) return;
+  linkStarting = true;
+  showWindow();
+  try {
+    if (!operatorStore || !operatorStore.isAvailable()) throw new Error('secure_storage_unavailable');
+    const existing = operatorStore.load();
+    if (existing) {
+      await dialog.showMessageBox(win || undefined, { type: 'info', title: 'SYNTHNET operator account', message: 'This desktop is already linked.', detail: 'Use Manage operator account to review linked desktops, or unlink this desktop before connecting another account.', buttons: ['OK'], noLink: true });
+      return;
+    }
+    const client = createDeviceLinkClient();
+    const displayName = `SYNTHNET Desktop (${process.platform} ${process.arch})`;
+    const link = await client.begin(displayName);
+    const choice = await dialog.showMessageBox(win || undefined, {
+      type: 'info', title: 'Link SYNTHNET Desktop', message: `Pairing code: ${link.pairingCode}`,
+      detail: `The code has a 10-minute expiry. Choose Continue to copy it and open the secure SYNTHNET account page. Sign in there, paste the code, and approve this desktop. Your password is entered only on the website.`,
+      buttons: ['Copy code and open account', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true
+    });
+    if (choice.response !== 0) return;
+    clipboard.writeText(link.pairingCode);
+    const accountUrl = `${WEBSITE_URL}/account`;
+    if (link.approvalUrl !== accountUrl || !isAllowedExternalUrl(accountUrl)) throw new Error('invalid_account_service_response');
+    await shell.openExternal(accountUrl);
+    const controller = new AbortController(); activeLinkController = controller;
+    setCancelLinkEnabled(true);
+    tray?.setToolTip('SYNTHNET — waiting for account approval');
+    const result = await client.waitForApproval(link, {
+      store: operatorStore, signal: controller.signal,
+      onStatus: (status) => { if (status === 'temporarily-unavailable') tray?.setToolTip('SYNTHNET — account service unavailable; retrying'); }
+    });
+    tray?.setToolTip('SYNTHNET hotspot manager');
+    await dialog.showMessageBox(win || undefined, { type: 'info', title: 'Desktop linked', message: 'This desktop is linked to your SYNTHNET operator account.', detail: 'The installation credential is protected using Windows secure storage. You can review or revoke this desktop from your operator account page.', buttons: ['Open account', 'Done'], defaultId: 1, cancelId: 1, noLink: true }).then((r) => { if (r.response === 0) openApprovedExternal(accountUrl); });
+    void result;
+  } catch (error) {
+    tray?.setToolTip('SYNTHNET hotspot manager');
+    if (!quitting) await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Operator account', message: 'Account action not completed', detail: accountErrorMessage(error), buttons: ['OK'], noLink: true }).catch(() => {});
+  } finally {
+    activeLinkController = null; linkStarting = false;
+    setCancelLinkEnabled(false);
+    tray?.setToolTip('SYNTHNET hotspot manager');
+  }
+}
+
+function cancelOperatorLink() { activeLinkController?.abort(); }
+function setCancelLinkEnabled(enabled) {
+  const item = Menu.getApplicationMenu()?.getMenuItemById('cancel-operator-link');
+  if (item) item.enabled = enabled;
+}
+
+async function unlinkOperatorAccount() {
+  showWindow();
+  let record;
+  try { record = operatorStore?.load(); }
+  catch {
+    await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Operator account', message: 'This computer cannot unlock its saved account credential.', detail: 'For safety, SYNTHNET did not delete or use the file. Sign in to the operator account page from another trusted device and revoke this desktop there.', buttons: ['Open account', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true }).then((r) => { if (r.response === 0) openApprovedExternal(`${WEBSITE_URL}/account`); });
+    return;
+  }
+  if (!record) { await dialog.showMessageBox(win || undefined, { type: 'info', title: 'Operator account', message: 'This desktop is not linked.', buttons: ['OK'], noLink: true }); return; }
+  const choice = await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Unlink this desktop?', message: 'This will revoke this desktop’s access to the operator account.', detail: 'Existing service settings and local hotspot data are not deleted. You can link this desktop again later.', buttons: ['Unlink desktop', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true });
+  if (choice.response !== 0) return;
+  try {
+    const client = createDeviceLinkClient();
+    const revoked = await client.revokeCredential(record.installationId, record.credential);
+    if (!revoked) throw new Error('account_service_unavailable');
+    operatorStore.remove();
+    await dialog.showMessageBox(win || undefined, { type: 'info', title: 'Desktop unlinked', message: 'This desktop has been unlinked and its server credential revoked.', buttons: ['OK'], noLink: true });
+  } catch (error) {
+    await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Could not unlink desktop', message: 'The server could not confirm revocation, so the credential was kept safely on this computer.', detail: accountErrorMessage(error), buttons: ['Open account', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true }).then((r) => { if (r.response === 0) openApprovedExternal(`${WEBSITE_URL}/account`); });
+  }
+}
+
+function openOperatorAccount() { openApprovedExternal(`${WEBSITE_URL}/account`); }
+
+async function syncManagedAccess() {
+  showWindow();
+  try {
+    const claims = await createDeviceLinkClient().syncEntitlement(operatorStore);
+    const active = canStartManagedTransaction(claims, { online: true });
+    const until = claims.currentPeriodEnd ? new Date(claims.currentPeriodEnd).toLocaleString() : 'not available';
+    await dialog.showMessageBox(win || undefined, {
+      type: active ? 'info' : 'warning', title: 'Managed Courtney access',
+      message: active ? 'Courtney access subscription is active.' : 'Courtney access is not active.',
+      detail: `Subscription period end: ${until}. This status is installation-scoped. SMS is billed separately. No payment or customer transaction was started.`,
+      buttons: ['OK'], noLink: true
+    });
+  } catch (error) {
+    const message = error?.message === 'operator_credential_missing' ? 'Link this desktop to your operator account first.'
+      : error?.message === 'installation_not_active' ? 'This desktop is not active. Sign in to your operator account to review or relink it.'
+      : error?.message === 'account_service_unavailable' ? 'The account service could not be reached. Check your connection and try again.'
+      : 'SYNTHNET could not verify managed access. No cached status was changed.';
+    await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Managed access status unavailable', message, buttons: ['OK'], noLink: true });
+  }
+}
 
 async function checkForUpdates({ force = false } = {}) {
   try {
@@ -117,6 +226,13 @@ function buildMenus() {
       { type: 'separator' },
       { label: 'Quit SYNTHNET (stops hotspot)', click: () => quit() }] },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
+    { label: 'Account', submenu: [
+      { label: 'Link this desktop…', click: startOperatorLink },
+      { label: 'Refresh managed access status', click: syncManagedAccess },
+      { label: 'Cancel linking request', id: 'cancel-operator-link', enabled: false, click: cancelOperatorLink },
+      { label: 'Manage operator account', click: openOperatorAccount },
+      { label: 'Unlink this desktop…', click: unlinkOperatorAccount }
+    ] },
     { label: 'Help', submenu: [
       { label: 'Open SYNTHNET website', click: () => openApprovedExternal(`${WEBSITE_URL}/?from=app#download`) },
       { label: 'Explore ISP Network (premium)', click: () => openApprovedExternal(`${WEBSITE_URL}/isp?from=desktop-menu`) },
@@ -134,6 +250,7 @@ function buildMenus() {
 
 async function quit() {
   if (quitting) return; quitting = true;
+  activeLinkController?.abort();
   clearInterval(updateTimer);
   try {
     await require('../src/gate').stop();
@@ -147,6 +264,20 @@ app.on('window-all-closed', () => {});
 app.on('second-instance', showWindow);
 
 app.whenReady().then(async () => {
+  if (process.argv.includes('--secure-storage-smoke')) {
+    const resultPath = path.join(app.getPath('userData'), 'secure-storage-smoke-result.json');
+    let result;
+    try {
+      const smokePath = path.join(app.getPath('temp'), `synthnet-secure-storage-smoke-${process.pid}`, 'operator-credential.enc');
+      result = runSecureStorageSmoke({ safeStorage, filePath: smokePath, platform: process.platform, arch: process.arch });
+    } catch (error) {
+      result = { ok: false, platform: process.platform, arch: process.arch, error: String(error?.message || 'secure_storage_smoke_failed') };
+    }
+    try { fs.mkdirSync(path.dirname(resultPath), { recursive: true }); fs.writeFileSync(resultPath, JSON.stringify({ ...result, testedAt: new Date().toISOString() }, null, 2)); } catch {}
+    if (result.ok) dialog.showMessageBoxSync({ type: 'info', title: 'SYNTHNET secure-storage smoke test', message: 'PASS — Electron secure storage passed on Windows x64.', detail: `Backend: ${result.backend}\nThe synthetic credential and entitlement were encrypted, read back, and removed. No hotspot services were started.\nResult: ${resultPath}` });
+    else dialog.showErrorBox('SYNTHNET secure-storage smoke test', `FAIL — ${result.error || 'secure_storage_smoke_failed'}\nPlatform: ${result.platform}/${result.arch}\nResult: ${resultPath}`);
+    return app.exit(result.ok ? 0 : 1);
+  }
   const previousRunningVersion = readPreviousRunningVersion();
   rememberRunningVersion(app.getVersion());
   if (process.platform === 'win32' && !(await isAdmin())) {
@@ -154,7 +285,9 @@ app.whenReady().then(async () => {
     return app.exit(1);
   }
   bootstrapEnv();
+  operatorStore = createSecureOperatorStore({ safeStorage, filePath: path.join(DATA_DIR, 'operator-credential.enc'), platform: process.platform });
   const server = require('../server');
+  server.configureManagedCourtney({ operatorStore, deviceLinkClient: createDeviceLinkClient() });
   port = server.PORT;
   try { await server.start(); }
   catch (e) {

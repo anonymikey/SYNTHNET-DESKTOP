@@ -4,6 +4,7 @@ const path = require('path');
 const sessions = require('./src/sessions');
 const vouchers = require('./src/vouchers');
 const pay = require('./src/pay');
+const { createManagedCourtneyClient } = require('./src/managed-courtney');
 const { classify } = require('./src/deviceType');
 const { portal, resolveTheme, DATA_DIR } = require('./src/config');
 const themeImages = require('./src/themeImages');
@@ -17,6 +18,7 @@ const events = require('./src/events');
 const sound = require('./src/sound');
 const tvlink = require('./src/tvlink');
 const { normMac } = require('./src/mac');
+let managedCourtneyClient = null;
 
 const PORT = +process.env.PORT || 80;
 const HOTSPOT_IP = process.env.HOTSPOT_IP || '192.168.137.1';
@@ -76,7 +78,8 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '
 /* ---- Portal API ---- */
 app.get('/api/config', (_req, res) => {
   const p = portal();
-  res.json({ brand: p.brand, payment: p.payment, tiers: p.tiers, payments: { enabled: pay.enabled() },
+  const managedCourtney = p.payment?.managedCourtney === true && !!managedCourtneyClient;
+  res.json({ brand: p.brand, payment: p.payment, tiers: p.tiers, payments: { enabled: pay.enabled() || managedCourtney, managedCourtney },
     greeting: greeting.publicConfig(), sound: sound.publicConfig(), reconnect: { phones: reconnect.effective() },
     sms: { receipts: sms.configured() && notify.settings().enabled && notify.settings().purchase.enabled }, theme: { ...resolveTheme(p), animations: p.theme?.animations !== false }, portalUrl: `${PORTAL_URL}/login` });
 });
@@ -267,12 +270,38 @@ app.post('/api/pay/start', async (req, res) => {
   const ip = ipOf(req);
   if (throttled('pay:' + ip, 4)) return res.status(429).json({ ok: false, message: 'Too many attempts. Wait a minute.' });
   const { tier, phone } = req.body || {};
+  if (portal().payment?.managedCourtney === true) {
+    if (!managedCourtneyClient) return res.status(503).json({ ok: false, message: 'Managed Courtney access is not available on this desktop.' });
+    const packageTier = (portal().tiers || []).find((item) => item.id === tier);
+    if (!packageTier) return res.status(400).json({ ok: false, message: 'Unknown package.' });
+    try {
+      const result = await managedCourtneyClient.start({ tier: packageTier, phone: pay._normPhone(phone), ip, mac: await sessions.getMac(ip), deviceType: classify(req.get('user-agent')) });
+      return res.status(result.ok ? 200 : 503).json(result);
+    } catch (error) {
+      const message = error?.message === 'managed_courtney_access_inactive' ? 'Managed Courtney access is inactive. New managed payments are paused.'
+        : error?.message === 'account_service_unavailable' ? 'The account service is unavailable. No new payment was started; retry when connected.'
+        : error?.message === 'operator_credential_missing' ? 'Link this desktop to the operator account before using managed payments.'
+        : 'Managed payment could not be started safely. Do not pay again until the status is checked.';
+      return res.status(503).json({ ok: false, message });
+    }
+  }
   const r = await pay.start({ tier, phone, ip, mac: await sessions.getMac(ip), deviceType: classify(req.get('user-agent')) });
   res.status(r.ok ? 200 : 400).json(r);
 });
 app.get('/api/pay/status', async (req, res) => {
   const ip = ipOf(req);
-  res.json(await pay.poll(String(req.query.id || ''), ip, await sessions.getMac(ip), classify(req.get('user-agent'))));
+  const id = String(req.query.id || '');
+  if (managedCourtneyClient?.hasTransaction(id)) {
+    const mac = await sessions.getMac(ip);
+    const result = await managedCourtneyClient.status(id, { ip, mac });
+    if (result.status === 'success' && result.voucher) {
+      const activated = await grant(ip, mac, result.voucher, classify(req.get('user-agent')));
+      if (activated.ok) return res.json({ ...result, ...activated, status: 'success' });
+      return res.json({ ...result, status: 'paid', recoveryRequired: true, message: 'Payment is verified and saved. Access will retry automatically; do not pay again.' });
+    }
+    return res.json(result);
+  }
+  res.json(await pay.poll(id, ip, await sessions.getMac(ip), classify(req.get('user-agent'))));
 });
 
 /* Courtney Tech webhook. Open endpoint by design, but it grants NOTHING by itself: it only makes us re-check our own
@@ -395,7 +424,11 @@ function start() {
   });
 }
 
-module.exports = { start, PORT, PORTAL_URL };
+function configureManagedCourtney({ operatorStore, deviceLinkClient }) {
+  managedCourtneyClient = createManagedCourtneyClient({ operatorStore, deviceLinkClient, vouchers, filePath: path.join(DATA_DIR, 'managed-courtney-transactions.json') });
+}
+
+module.exports = { start, PORT, PORTAL_URL, configureManagedCourtney };
 if (require.main === module) {   // start.bat / npm start: portal + internet gate (the desktop app does this itself)
   start().then(() => require('./src/gate').start()).then(async (g) => {
     const gate = require('./src/gate'), guard = require('./src/guard'), hotspot = require('./src/hotspot');

@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex">
   <title>SYNTHNET MASTER</title>
   <script src="/vendor/tailwind.js" onerror="var s=document.createElement('script');s.src='https://cdn.tailwindcss.com/3.4.17';document.head.appendChild(s)"></script>
+  <link rel="stylesheet" href="/admin/dashboard-redesign.css">
   <style>
     /* ---- Notification bell ---- */
     .bell{position:relative;display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:9999px;border:1px solid #334155;background:#0f172a;color:#cbd5e1;cursor:pointer;transition:background .2s,border-color .2s,color .2s;--bc:34,211,238}
@@ -51,6 +52,31 @@
   </section>
 
   <main id="app" class="hidden mx-auto max-w-6xl px-4 py-6 space-y-6">
+    <aside class="dashboard-rail" aria-label="SYNTHNET dashboard navigation">
+      <div class="dashboard-brand">
+        <div class="dashboard-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a12 12 0 0 1 16 0M7 12a7.5 7.5 0 0 1 10 0m-7 3a3 3 0 0 1 4 0"/><circle cx="12" cy="18.5" r=".8" fill="currentColor"/><path d="M3 4.5h18" opacity=".45"/></svg></div>
+        <div><span class="dashboard-brand-name">SYNTHNET</span><span class="dashboard-brand-caption">Operator control</span></div>
+      </div>
+      <nav class="dashboard-nav" aria-label="Dashboard sections">
+        <p class="dashboard-nav-group">Workspace</p>
+        <a class="dashboard-nav-link" data-dashboard-link href="#networkStatusSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4 4 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>Network status</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#biz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg>Overview &amp; revenue</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#clientsSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M16 5.5a3 3 0 0 1 0 5.8m2 3.2a5 5 0 0 1 2.5 4.3V20"/></svg>Connected clients</a>
+        <p class="dashboard-nav-group">Sales &amp; customers</p>
+        <a class="dashboard-nav-link" data-dashboard-link href="#vouchersSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v3a2.5 2.5 0 0 0 0 5v3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-3a2.5 2.5 0 0 0 0-5z"/><path d="M12 7v2m0 3v2m0 3v.1"/></svg>Voucher center</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#paymentsSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Payments</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#smsSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-6a7.5 7.5 0 1 1 17-3.5Z"/><path d="M8 11h8m-8-3h5"/></svg>SMS messaging</a>
+        <p class="dashboard-nav-group">Hotspot setup</p>
+        <a class="dashboard-nav-link" data-dashboard-link href="#hotspotSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4 4 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>Network controls</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#portalConfigSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4h16v16zM8 8h8m-8 4h8m-8 4h5"/></svg>Portal &amp; packages</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#portalThemeSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14a2 2 0 1 0 0 4m7-11h.1M17 12h.1M12 7h.1"/></svg>Appearance</a>
+        <p class="dashboard-nav-group">Operations</p>
+        <a class="dashboard-nav-link" data-dashboard-link href="#outageSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9l6 3M21 12a9 9 0 1 1-2.64-6.36"/><path d="M17 3h4v4"/></svg>Outage &amp; recovery</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#updatesSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v5c0 5.1 3.4 8.3 8 10 4.6-1.7 8-4.9 8-10V6z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></svg>Updates &amp; data safety</a>
+        <a class="dashboard-nav-link" data-dashboard-link href="#secSection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Security</a>
+      </nav>
+      <div class="dashboard-rail-footer"><strong>Local-first control</strong><span>Your hotspot keeps running on this computer. Dashboard updates don’t move your saved operator data.</span></div>
+    </aside>
     <header class="sticky top-0 z-40 -mx-4 -mt-6 mb-0 flex items-center justify-between bg-slate-950/90 px-4 py-3 backdrop-blur">
       <div><h1 class="text-xl font-extrabold">SYNTHNET <span class="text-cyan-400">Admin</span></h1><p class="text-[11px] text-slate-400">Welcome home, operator — your network control room is ready.</p></div>
       <div class="flex items-center gap-2 sm:gap-4">
@@ -63,6 +89,16 @@
         <button id="lockBtn" class="text-sm text-slate-400 underline">Lock</button>
       </div>
     </header>
+    <section class="control-room-hero" aria-label="Dashboard welcome">
+      <div><p class="hero-kicker">SYNTHNET DESKTOP · OPERATOR WORKSPACE</p><h2>Your hotspot, at a glance.</h2><p>Manage customer access, payments, messaging and network settings from one local control room.</p></div>
+      <div class="hero-actions"><a class="hero-action primary" href="#hotspotSection">Open hotspot controls</a><a class="hero-action" href="#clientsSection">View connected clients</a></div>
+    </section>
+    <div id="networkStatusSection" class="dashboard-status-strip grid grid-cols-2 sm:grid-cols-4 gap-3 text-center" aria-label="Network status">
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statAuth" class="text-2xl font-extrabold text-emerald-400">0</p><p class="text-xs text-slate-400">Logged in</p></div>
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statSeen" class="text-2xl font-extrabold text-amber-300">0</p><p class="text-xs text-slate-400">Not logged in</p></div>
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statHot" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Hotspot</p></div>
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statGate" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Internet gate</p></div>
+    </div>
     <div id="tourOverlay" class="hidden fixed inset-0 z-[70] bg-slate-950/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
       <div class="flex min-h-full items-center justify-center">
         <section id="tourCard" class="tour-card w-full max-w-md rounded-2xl border border-cyan-400/40 bg-slate-900 p-5 shadow-2xl shadow-cyan-950/30" data-placement="bottom">
@@ -195,14 +231,6 @@
       <p id="bizNote" class="text-xs text-slate-500"></p>
     </section>
 
-    <!-- Stats -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statAuth" class="text-2xl font-extrabold text-emerald-400">0</p><p class="text-xs text-slate-400">Logged in</p></div>
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statSeen" class="text-2xl font-extrabold text-amber-300">0</p><p class="text-xs text-slate-400">Not logged in</p></div>
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statHot" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Hotspot</p></div>
-      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statGate" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Internet gate</p></div>
-    </div>
-
     <section id="secSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
       <h2 class="font-semibold">Change admin password</h2>
       <p class="text-xs text-slate-400">Use 12–128 characters. Quotes, backslashes, and leading/trailing spaces aren’t allowed. It takes effect immediately and is saved for the next restart.</p>
@@ -293,7 +321,7 @@
       </section>
 
       <!-- Hotspot -->
-      <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+      <section id="hotspotSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
         <h2 class="font-semibold">Hotspot</h2>
         <p class="text-sm text-slate-300">State: <span id="hState" class="font-semibold">…</span> · Name: <span id="hSsid" class="font-mono"></span> · Devices: <span id="hClients">–</span></p>
         <div class="grid grid-cols-2 gap-2">
@@ -471,7 +499,7 @@
     </section>
 
     <!-- Portal content & prices -->
-    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
+    <section id="portalConfigSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
       <h2 class="font-semibold">Portal content &amp; prices</h2>
 
       <div class="space-y-2">
@@ -514,7 +542,7 @@
     </section>
 
     <!-- Portal theme -->
-    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+    <section id="portalThemeSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
       <div class="flex items-center justify-between flex-wrap gap-2">
         <h2 class="font-semibold">Portal theme</h2>
         <a href="/login" target="_blank" class="text-xs underline text-cyan-300">Preview portal ↗</a>
@@ -529,6 +557,7 @@
       <div id="manualThemeRow" class="space-y-1">
         <label class="text-xs text-slate-400">Template</label>
         <select id="manualTemplate" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></select>
+        <p class="text-xs leading-5 text-slate-500">Christmas adds an evergreen welcome and soft snowfall; New Year brings a midnight-and-gold celebration. Choose one here, or assign it to dates in Automatic mode, then save to show it on the customer portal.</p>
       </div>
 
       <div id="autoThemeRows" class="hidden space-y-3">
@@ -591,7 +620,7 @@
     </section>
 
     <!-- Voucher inventory -->
-    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+    <section id="voucherInventorySection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
       <h2 class="font-semibold">Voucher inventory <span class="text-xs text-slate-500">(newest 100)</span></h2>
       <div class="overflow-x-auto max-h-80 overflow-y-auto">
         <table class="w-full text-sm">
@@ -610,5 +639,6 @@
   <script src="/admin/sms.js"></script>
   <script src="/admin/tv.js"></script>
   <script src="/admin/notifications.js"></script>
+  <script src="/admin/dashboard-shell.js"></script>
 </body>
 </html>

@@ -12,5 +12,6 @@
     ] }
   ],
   "cleanUrls": true,
+  "crons": [{ "path": "/api/operator/maintenance/cleanup", "schedule": "17 3 * * *" }],
   "rewrites": [{ "source": "/download", "destination": "/api/download" }]
 }

@@ -5,12 +5,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
+function publicFiles(directory) {
+  return fs.readdirSync(directory).flatMap((name) => { const file = path.join(directory, name); return fs.statSync(file).isDirectory() ? publicFiles(file) : [file]; });
+}
 
 test('build creates the deployable static site', () => {
-  execFileSync(process.execPath, ['build.js'], { cwd: root, stdio: 'pipe', env: { ...process.env, ISP_ENABLED: 'false' } });
+  execFileSync(process.execPath, ['build.js'], { cwd: root, stdio: 'pipe', env: { ...process.env, ISP_ENABLED: 'false', SUPABASE_SERVICE_ROLE_KEY: 'test-server-role-key-never-public' } });
   const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
   assert.match(html, /id="features"/); assert.match(html, /Courtney Tech/); assert.match(html, /SMS\.OTS/); assert.match(html, /id="download"/); assert.match(html, /src="\/app\.js"/); assert.doesNotMatch(html, /<script(?![^>]+src)/i); assert.doesNotMatch(html, / on[a-z]+=/i);
   assert.ok(fs.existsSync(path.join(root, 'public/manus-routes.json'))); assert.ok(fs.existsSync(path.join(root, 'public/favicon.svg'))); assert.ok(fs.existsSync(path.join(root, 'public/status.html'))); assert.ok(fs.existsSync(path.join(root, 'public/status.js'))); assert.ok(fs.existsSync(path.join(root, 'public/isp.html'))); assert.ok(!fs.existsSync(path.join(root, 'public/isp.js'))); assert.ok(!fs.existsSync(path.join(root, 'public/isp.css')));
+  const account = fs.readFileSync(path.join(root, 'public/account.html'), 'utf8'); assert.match(account, /name="robots" content="noindex, nofollow"/); assert.match(account, /src="\/account\.js"/); assert.match(account, /KSh 400/); assert.match(account, /KSh 3,000/); assert.match(account, /SMS usage is separate/); assert.doesNotMatch(account, /SUPABASE_SERVICE_ROLE_KEY|test-server-role-key-never-public/); assert.ok(fs.existsSync(path.join(root, 'public/account.js'))); assert.ok(fs.existsSync(path.join(root, 'public/account.css')));
+  for (const file of publicFiles(path.join(root, 'public'))) { const data = fs.readFileSync(file, 'utf8'); assert.doesNotMatch(data, /test-server-role-key-never-public/); assert.doesNotMatch(data, /SUPABASE_SERVICE_ROLE_KEY/); }
   const isp = fs.readFileSync(path.join(root, 'public/isp.html'), 'utf8'); assert.match(isp, /ISP Network/); assert.match(isp, /coming soon/i); assert.match(isp, /Access is currently closed/); assert.match(isp, /isp-waitlist-form/); assert.match(isp, /src="\/waitlist\.js"/); assert.doesNotMatch(isp, /MikroTik HotSpot/); assert.doesNotMatch(isp, /src="\/isp\.js"/);
   const routes = fs.readFileSync(path.join(root, 'public/manus-routes.json'), 'utf8'); assert.match(routes, /"\/status"/); assert.match(routes, /"\/isp"/);
 });

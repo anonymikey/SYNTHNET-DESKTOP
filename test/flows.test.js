@@ -41,6 +41,14 @@ before(async () => {
 after(() => { for (const s of [srv, olympus, courtney]) { s.closeAllConnections?.(); s.close(); } });
 
 /* ---------- payments ---------- */
+test('managed transaction voucher fulfillment is idempotent across repeated recovery calls', async () => {
+  const transactionId = '33333333-3333-4333-8333-333333333333';
+  const first = await vouchers.create({ tier: 'managed-test', minutes: 30, count: 1, phone: '254712345678', managedTransactionId: transactionId });
+  const again = await vouchers.create({ tier: 'managed-test', minutes: 30, count: 1, phone: '254712345678', managedTransactionId: transactionId });
+  assert.deepEqual(again, first);
+  assert.equal(Object.values(vdb()).filter((voucher) => voucher.managedTransactionId === transactionId).length, 1);
+});
+
 test('payment completes on the server even if the browser never polls again (popup closed after the PIN prompt)', async () => {
   sent = [];
   const start = await call('/api/pay/start', { tier: '24h', phone: '0712999001' }, LAPTOP_UA);

@@ -237,11 +237,17 @@ const local = {
     const db = load() || {}, v = db[norm(code)];
     if (!v) return false; v.disabled = true; save(db); return true;
   },
-  async create({ tier, minutes, count, phone, awarded, note }) {
+  async create({ tier, minutes, count, phone, awarded, note, managedTransactionId }) {
     const db = load() || {}; const made = [];
+    if (managedTransactionId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(managedTransactionId)))
+        throw new Error('invalid_managed_transaction_id');
+      const existing = Object.entries(db).find(([, voucher]) => voucher.managedTransactionId === managedTransactionId);
+      if (existing) return [existing[0]];
+    }
     for (let i = 0; i < count; i++) {
       const c = genCode();
-      db[c] = { tier, minutes, createdAt: Date.now(), ...(phone ? { phone } : {}), ...(awarded ? { awarded: true } : {}), ...(note ? { note: String(note).slice(0, 200) } : {}) };
+      db[c] = { tier, minutes, createdAt: Date.now(), ...(phone ? { phone } : {}), ...(awarded ? { awarded: true } : {}), ...(note ? { note: String(note).slice(0, 200) } : {}), ...(managedTransactionId ? { managedTransactionId } : {}) };
       made.push(c);
     }
     save(db); return made;

@@ -54,6 +54,8 @@ router.get('/admin/admin.js', (_req, res) => res.set('Cache-Control', 'no-store'
 router.get('/admin/greeting.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'greeting.js')));
 router.get('/admin/insights.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'insights.js')));
 router.get('/admin/sms.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'sms.js')));
+router.get('/admin/dashboard-redesign.css', (_req, res) => res.set('Cache-Control', 'no-store').type('text/css').sendFile(path.join(UI, 'dashboard-redesign.css')));
+router.get('/admin/dashboard-shell.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'dashboard-shell.js')));
 
 const fails = new Map();
 function tokenOk(given) {

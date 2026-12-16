@@ -8,6 +8,7 @@
     "method": "M-Pesa Till",
     "till": "000000",
     "accountName": "Your Business",
+    "managedCourtney": false,
     "supportPhone": "0700000000",
     "instructions": [
       "Open M-Pesa > Lipa na M-Pesa > Buy Goods & Services",

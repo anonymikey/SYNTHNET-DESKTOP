@@ -32,11 +32,24 @@
     }));
   }
 
+  const SEASONAL_WELCOME = Object.freeze({
+    christmas: { symbol: '❄', eyebrow: 'CHRISTMAS · SEASON OF GIVING', title: 'Merry Christmas', message: 'Wishing you joy, warmth, and time with the people who matter.' },
+    newyear: { symbol: '✦', eyebrow: 'A FRESH BEGINNING', title: 'Happy New Year', message: 'Here’s to fresh starts and staying connected to what matters.' }
+  });
   function applyTheme(theme) {
     if (!theme) return;
-    document.body.dataset.theme = theme.customBackground ? 'custom' : (theme.template || 'default');
+    const activeTheme = theme.customBackground ? 'custom' : (theme.template || 'default');
+    document.body.dataset.theme = activeTheme;
     document.body.dataset.anim = theme.animations === false ? 'off' : 'on';
     $('themeBg').style.backgroundImage = theme.customBackground && theme.backgroundUrl ? `url('${theme.backgroundUrl}')` : '';
+    const seasonal = SEASONAL_WELCOME[activeTheme], welcome = $('seasonalWelcome');
+    welcome.hidden = !seasonal;
+    if (seasonal) {
+      $('seasonalSymbol').textContent = seasonal.symbol;
+      $('seasonalEyebrow').textContent = seasonal.eyebrow;
+      $('seasonalTitle').textContent = seasonal.title;
+      $('seasonalMessage').textContent = seasonal.message;
+    }
   }
   function applyLogo(brand) {
     if (brand && brand.logoUrl) { $('logoImg').src = brand.logoUrl; $('logoImg').classList.remove('hidden'); $('logoBadge').classList.add('hidden'); }

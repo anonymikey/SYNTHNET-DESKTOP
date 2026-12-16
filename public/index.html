@@ -44,6 +44,34 @@
        URL itself is set inline by portal.js since it's user data, not something CSS can reference by id. */
     body[data-theme="custom"] #themeBg { background-size: cover; background-position: center; }
     body[data-theme="custom"] #themeBg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2,6,23,.55), rgba(2,6,23,.85)); }
+    body[data-theme="christmas"] #themeBg { background: radial-gradient(circle at 12% 16%, rgba(255,255,255,.58) 0 1px, transparent 2px), radial-gradient(circle at 68% 34%, rgba(255,255,255,.42) 0 1px, transparent 2px), radial-gradient(ellipse at 12% 12%, rgba(22,101,52,.3), transparent 46%), linear-gradient(145deg, #061812 0%, #0b2a20 52%, #0b1520 100%); background-size: 230px 260px, 310px 340px, 100% 100%, 100% 100%; animation: snowDrift 32s linear infinite; }
+    body[data-theme="newyear"] #themeBg { background: radial-gradient(circle at 16% 18%, rgba(253,230,138,.8) 0 1px, transparent 2px), radial-gradient(circle at 78% 28%, rgba(255,255,255,.68) 0 1px, transparent 2px), radial-gradient(ellipse at 52% 0%, rgba(168,85,247,.28), transparent 58%), linear-gradient(145deg, #080b20 0%, #17112e 52%, #101827 100%); background-size: 190px 210px, 270px 290px, 100% 100%, 100% 100%; animation: starShimmer 7s ease-in-out infinite; }
+    @keyframes snowDrift { to { background-position: 0 340px, 90px 380px, center, center; } }
+    @keyframes starShimmer { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+    .seasonal-welcome { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: 3.25rem minmax(0,1fr); align-items: center; gap: 1rem; padding: 1rem 1.15rem; border: 1px solid; border-radius: 1.4rem; box-shadow: 0 18px 46px rgba(2,6,23,.28); }
+    .seasonal-welcome[hidden] { display: none !important; }
+    .seasonal-mark { display: grid; place-items: center; width: 3.1rem; height: 3.1rem; border: 1px solid rgba(255,255,255,.22); border-radius: 1.1rem; font-size: 1.55rem; font-weight: 700; box-shadow: inset 0 1px rgba(255,255,255,.18), 0 8px 22px rgba(0,0,0,.18); }
+    .seasonal-copy { position: relative; z-index: 1; min-width: 0; }
+    .seasonal-eyebrow { margin: 0; font-size: .62rem; font-weight: 800; letter-spacing: .2em; }
+    .seasonal-title { margin: .15rem 0 0; font-size: clamp(1.2rem, 5vw, 1.65rem); line-height: 1.12; font-weight: 850; letter-spacing: -.025em; }
+    .seasonal-message { margin: .35rem 0 0; max-width: 34rem; color: #d1d5db; font-size: .8rem; line-height: 1.5; }
+    body[data-theme="christmas"] .seasonal-welcome { border-color: rgba(253,230,138,.32); background: linear-gradient(112deg, rgba(8,38,29,.98), rgba(16,62,43,.94) 57%, rgba(108,29,40,.94)); }
+    body[data-theme="christmas"] .seasonal-welcome::before { content: ""; position: absolute; z-index: 0; inset: 0; pointer-events: none; background: radial-gradient(circle at 14% 18%, rgba(255,255,255,.8) 0 1px, transparent 2px), radial-gradient(circle at 74% 66%, rgba(255,255,255,.65) 0 1px, transparent 2px); background-size: 110px 125px, 155px 180px; opacity: .45; animation: snowDrift 24s linear infinite; }
+    body[data-theme="christmas"] .seasonal-mark { color: #fff7d6; background: linear-gradient(145deg, #b91c1c, #14532d); }
+    body[data-theme="christmas"] .seasonal-eyebrow { color: #fcd34d; }
+    body[data-theme="christmas"] #loginCard, body[data-theme="christmas"] #payCard, body[data-theme="christmas"] #reconnectCard { border-color: rgba(253,230,138,.28); box-shadow: 0 12px 32px rgba(3,35,23,.2); }
+    body[data-theme="christmas"] #tiers > * { border-color: rgba(253,230,138,.22); background-image: linear-gradient(115deg, rgba(20,83,45,.28), rgba(127,29,29,.13)); }
+    body[data-theme="christmas"] #connectBtn { color: #fff; background-image: linear-gradient(100deg, #166534, #15803d); }
+    body[data-theme="newyear"] .seasonal-welcome { border-color: rgba(253,230,138,.38); background: linear-gradient(112deg, rgba(18,20,52,.98), rgba(49,31,88,.95) 60%, rgba(82,50,33,.95)); }
+    body[data-theme="newyear"] .seasonal-welcome::before { content: ""; position: absolute; z-index: 0; inset: 0; pointer-events: none; background: radial-gradient(circle at 18% 24%, rgba(253,230,138,.85) 0 1px, transparent 2px), radial-gradient(circle at 79% 34%, rgba(255,255,255,.75) 0 1px, transparent 2px), radial-gradient(circle at 54% 85%, rgba(250,204,21,.5) 0 1px, transparent 2px); background-size: 120px 135px, 170px 190px, 210px 230px; opacity: .8; animation: starShimmer 6s ease-in-out infinite; }
+    body[data-theme="newyear"] .seasonal-mark { color: #fff3c4; background: linear-gradient(145deg, #7c3aed, #a16207); }
+    body[data-theme="newyear"] .seasonal-eyebrow { color: #fde68a; }
+    body[data-theme="newyear"] #loginCard, body[data-theme="newyear"] #payCard, body[data-theme="newyear"] #reconnectCard { border-color: rgba(196,181,253,.32); box-shadow: 0 12px 32px rgba(30,20,62,.24); }
+    body[data-theme="newyear"] #tiers > * { border-color: rgba(253,230,138,.26); background-image: linear-gradient(115deg, rgba(49,46,129,.22), rgba(161,98,7,.12)); }
+    body[data-theme="newyear"] #connectBtn { color: #21170a; background-image: linear-gradient(100deg, #facc15, #f59e0b); }
+    body[data-anim="off"] .seasonal-welcome::before { animation: none !important; }
+    @media (max-width: 440px) { .seasonal-welcome { grid-template-columns: 2.7rem minmax(0,1fr); gap: .75rem; padding: .9rem; } .seasonal-mark { width: 2.65rem; height: 2.65rem; border-radius: .95rem; } }
+    @media (prefers-reduced-motion: reduce) { .seasonal-welcome::before, body[data-theme="christmas"] #themeBg, body[data-theme="newyear"] #themeBg { animation: none !important; } }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased" data-theme="default" data-anim="on">
@@ -64,6 +92,10 @@
         <a href="#reconnectCard" class="flex-1 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-center text-xs font-bold text-cyan-200 hover:bg-cyan-400/20 sm:flex-none">Already paid?</a>
       </nav>
     </header>
+    <section id="seasonalWelcome" class="seasonal-welcome" hidden aria-live="polite" aria-label="Seasonal welcome">
+      <div class="seasonal-mark" aria-hidden="true"><span id="seasonalSymbol">✦</span></div>
+      <div class="seasonal-copy"><p id="seasonalEyebrow" class="seasonal-eyebrow"></p><h2 id="seasonalTitle" class="seasonal-title"></h2><p id="seasonalMessage" class="seasonal-message"></p></div>
+    </section>
     <section id="greeting" hidden aria-live="polite"></section>
     <p class="text-center text-xs text-slate-400">
       If Android does not open sign-in automatically,
