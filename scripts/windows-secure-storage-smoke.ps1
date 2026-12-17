@@ -12,8 +12,8 @@ $ResultDir = Split-Path -Parent $ResultPath
 if (Test-Path $ResultPath) { Remove-Item -Force $ResultPath }
 New-Item -ItemType Directory -Force -Path $ResultDir | Out-Null
 
-Write-Host 'Launching the packaged SYNTHNET app in secure-storage smoke mode.'
-Write-Host 'Accept the Windows UAC prompt if shown. This mode does not start the hotspot or network services.'
+Write-Host 'Launching the packaged SYNTHNET app in secure-storage and data-backup smoke mode.'
+Write-Host 'Accept the Windows UAC prompt if shown. Synthetic test data is used; this mode does not start the hotspot or network services.'
 $process = Start-Process -FilePath $ExePath -ArgumentList '--secure-storage-smoke' -Verb RunAs -PassThru -Wait
 if ($process.ExitCode -ne 0) {
   throw "SYNTHNET secure-storage smoke failed with exit code $($process.ExitCode). Check the result file or error dialog."
@@ -31,4 +31,4 @@ $result | Format-List
 if ($result.ok -ne $true -or $result.platform -ne 'win32' -or $result.arch -ne 'x64') {
   throw "SYNTHNET secure-storage smoke did not pass Windows x64 validation. Result: $ResultPath"
 }
-Write-Host "PASS: real Electron safeStorage smoke completed. Result: $ResultPath" -ForegroundColor Green
+Write-Host "PASS: real Electron safeStorage, encrypted backup, and restore smoke completed. Result: $ResultPath" -ForegroundColor Green

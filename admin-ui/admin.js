@@ -146,8 +146,35 @@
   };
   function say2(id, text, ok) { const m = $(id); m.textContent = text; m.className = 'text-sm min-h-[1.25rem] ' + (ok ? 'text-emerald-400' : 'text-rose-400'); }
 
+  /* ---------- Festive operator messages ---------- */
+  const festiveTemplates = {
+    christmas: 'Merry Christmas from {brand}! This season, stay close to the people who matter. Connect to our Wi-Fi and choose a package that suits you. Support: {support}',
+    newyear: 'Happy New Year from {brand}! Share every moment with the people you love. Stay connected on our Wi-Fi—choose a package to get started. Support: {support}',
+    offer: 'Festive connection offer from {brand}: [add your offer, price and end date]. Keep your loved ones connected this season. Join our Wi-Fi and choose your package. Support: {support}'
+  };
+  const festiveInput = $('festiveMessage');
+  if (festiveInput && $('festiveTemplate')) {
+    festiveInput.value = festiveTemplates[$('festiveTemplate').value] || festiveTemplates.christmas;
+    $('festiveTemplate').addEventListener('change', () => { festiveInput.value = festiveTemplates[$('festiveTemplate').value] || festiveTemplates.christmas; });
+    $('festiveCopy').onclick = async () => {
+      const status = $('festiveMessageStatus');
+      try {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(festiveInput.value);
+        else { festiveInput.focus(); festiveInput.select(); if (!document.execCommand('copy')) throw new Error('copy_unavailable'); }
+        status.textContent = 'Copied. Personalize it for your poster or message.';
+      } catch { status.textContent = 'Copy was not available. Select the text and copy it manually.'; }
+    };
+    $('festiveUseSms').onclick = () => {
+      const composer = $('bcMessage'); composer.value = festiveInput.value;
+      composer.dispatchEvent(new Event('input', { bubbles: true })); composer.dispatchEvent(new Event('change', { bubbles: true }));
+      $('smsBroadcast').open = true; $('festiveMessageStatus').textContent = 'Added to the SMS composer. Review the message and recipient list before sending.';
+      $('smsSection').scrollIntoView({ behavior: 'smooth', block: 'start' }); composer.focus();
+    };
+  }
+
   /* ---------- First-run operator tour ---------- */
   const tourCard = $('tourCard');
+  const TOUR_COMPLETION_KEY = 'synthnetAdminTour.v2';
   // Keep the callout above both the dimming layer and the highlighted dashboard target.
   if (tourCard) { if (tourCard.parentElement !== document.body) document.body.appendChild(tourCard); tourCard.classList.add('hidden'); }
   const tourSteps = [
@@ -155,8 +182,13 @@
     { target: '#clientsSection', title: 'Watch connected devices', text: 'This is where you see phones, TVs and laptops, their package state, time remaining, and the controls to revoke or award access.' },
     { target: '#paymentsSection', title: 'Connect your own payments', text: 'Configure your own Courtney Tech credentials in File > Edit settings (.env), restart, then test the connection here. Never share the API key or secret.' },
     { target: '#ispSection', title: 'Scale into ISP Network', text: 'The premium ISP Network extension is separate from this Windows app. Use it for multi-site MikroTik, Omada, plans, vouchers, payments, and network operations; no router or payment secrets are collected here.' },
-    { target: '#smsSection', title: 'Add optional SMS', text: 'Use your own SMS.OTS token and approved sender ID in the SMS Connection panel. Save and test with your own number; the token is never displayed.' },
-    { target: '#bellBtn', title: 'Stay informed', text: 'The notification bell records important payment, device, outage, gate and update events. The Help menu also includes the website, status page, and update check.' }
+    { target: '#smsSection', title: 'Add optional SMS', text: 'Use your own SMS.OTS token and approved sender ID in the SMS Connection panel. Save and test with your own number; the token is never displayed. Manage opt-outs in Do not message.' },
+    { target: '#festiveMessagesSection', title: 'Share a festive connection message', text: 'Personalize a holiday greeting or offer for a poster, or prefill the existing SMS broadcast. Replace bracketed offer prompts and review recipients; nothing sends until you confirm in the broadcast composer.' },
+    { target: '#portalThemeSection', title: 'Style the customer portal', text: 'Choose the Christmas or New Year appearance manually, or assign holiday dates in Automatic mode. Preview the portal and save your choice.' },
+    { target: '#updatesSection', title: 'Protect local data during upgrades', text: 'Before a newer app version starts, SYNTHNET attempts an encrypted local recovery snapshot. Create one manually or restore from File menu options. Snapshots are tied to the same Windows user profile.' },
+    { target: '#hotspotSection', title: 'Recover from Windows hotspot delays', text: 'After Windows Update, reconnect the uplink, wait briefly, and use Start hotspot again. Check the Windows tethering status and internet-gate message; never bypass a gate failure.' },
+    { target: '#helpSection', title: 'Read the desktop policy and FAQs', text: 'The in-app privacy policy and operator agreement are drafts for owner and legal review, not a recorded acceptance. The FAQ covers local data, recovery, hotspot startup, festive messages, and this replayable tour.' },
+    { target: '#bellBtn', title: 'Stay informed', text: 'The notification bell records important payment, device, outage, gate and update events. Help and update controls remain available from the dashboard.' }
   ];
   let tourIndex = 0;
   let tourActive = false;
@@ -171,7 +203,8 @@
     if (tourCard) tourCard.classList.add('hidden');
     tourActive = false; document.documentElement.classList.remove('tour-scroll-locked'); document.body.classList.remove('tour-scroll-locked');
     document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
-    try { localStorage.setItem('synthnetAdminTour.v1', 'done'); } catch {}
+    try { localStorage.setItem(TOUR_COMPLETION_KEY, 'done'); } catch {}
+    updateTourButton();
     showAdminWelcome();
   }
   function showTourStep(index) {
@@ -180,7 +213,7 @@
     document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
     const target = document.querySelector(step.target);
     if (target) { target.classList.add('tour-target'); alignTourTarget(target); }
-    $('tourStep').textContent = `SYNTHNET TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
+    $('tourStep').textContent = `SYNTHNET v0.0.6 TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
     $('tourTitle').textContent = step.title; $('tourText').textContent = step.text;
     $('tourBack').disabled = tourIndex === 0; $('tourBack').classList.toggle('opacity-40', tourIndex === 0);
     $('tourNext').textContent = tourIndex === tourSteps.length - 1 ? 'Finish tour' : 'Next';
@@ -205,6 +238,12 @@
     card.style.top = `${top}px`; card.style.left = `${left}px`;
   }
   function startTour() { tourActive = true; document.documentElement.classList.add('tour-scroll-locked'); document.body.classList.add('tour-scroll-locked'); $('tourOverlay').classList.remove('hidden'); if (tourCard) tourCard.classList.remove('hidden'); showTourStep(0); }
+  function updateTourButton() {
+    let completed = false; try { completed = localStorage.getItem(TOUR_COMPLETION_KEY) === 'done'; } catch {}
+    $('tourBtn').textContent = completed ? 'Replay tour' : 'Start tour';
+    $('tourBtn').setAttribute('aria-label', completed ? 'Replay the SYNTHNET operator tour' : 'Start the SYNTHNET operator tour');
+  }
+  updateTourButton();
   $('tourBtn').onclick = startTour;
   $('tourSkip').onclick = finishTour;
   $('tourBack').onclick = () => showTourStep(tourIndex - 1);
@@ -511,7 +550,7 @@
     await loadTiers(); loadClients(); loadVouchers(); loadHotspot(true); loadPayments().catch(() => {}); loadUpdateStatus();
     loadPortalContent().catch((e) => toast(e.message)); loadTheme().catch((e) => toast(e.message));
     SynthAdmin.onStart.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
-    try { if (localStorage.getItem('synthnetAdminTour.v1') !== 'done') setTimeout(startTour, 700); } catch { setTimeout(startTour, 700); }
+    try { if (localStorage.getItem(TOUR_COMPLETION_KEY) !== 'done') setTimeout(startTour, 700); } catch { setTimeout(startTour, 700); }
     timers.push(setInterval(() => { if (!document.hidden) loadClients().catch(() => {}); }, 5000));
     timers.push(setInterval(() => { if (!document.hidden) loadHotspot(false); }, 30000));
     timers.push(setInterval(() => { if (!document.hidden) loadPayments().catch(() => {}); }, 15000));

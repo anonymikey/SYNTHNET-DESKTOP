@@ -56,6 +56,7 @@ Courtney Tech takes a wallet-funded fee per payment (KES 1 per KES 50 bracket): 
 - Windows Mobile Hotspot allows **8 devices max**.
 - Unpaid phones: https:// sites simply fail (normal for captive portals); the popup comes from http probes.
 - On first run, SYNTHNET downloads WinDivert into a temporary staging folder, validates both x64 files, and then installs them under `%APPDATA%\SYNTHNET\data\windivert`. If Windows Security or antivirus quarantines or locks the files, close other SYNTHNET instances, allow the application and that folder in the security product, and restart SYNTHNET as Administrator. Do not disable antivirus globally. A failed gate keeps the hotspot stopped so unpaid devices cannot receive free internet.
+- After Windows Update or reboot, Windows may take a few seconds to restore the active internet profile. SYNTHNET now waits briefly for that profile and retries a tethering operation only when Windows reports `OperationInProgress`. If startup still fails, the app shows Windows' tethering status and selected internet profile; reconnect the uplink, check **Settings > Network & internet > Mobile hotspot**, and use **Start hotspot** again. If the dashboard says the **Internet gate** is OFF, the hotspot is intentionally held back for safety; follow the gate/WinDivert error instead of bypassing the gate.
 - The laptop must stay on, plugged in, with sleep disabled.
 
 - `100 GB Data Plan` is sold as 30 days, but the 100 GB cap is **not enforced** (paid traffic bypasses Node for speed, so bytes aren't counted).

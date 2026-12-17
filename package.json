@@ -14,7 +14,7 @@
     "hotspot:status": "node src/hotspot.js status",
     "hotspot:stop": "node src/hotspot.js stop",
     "postinstall": "node scripts/fetch-assets.js",
-    "test": "node --test test/sms.test.js test/greeting.test.js test/flows.test.js test/income.test.js test/notifications.test.js test/sound.test.js test/tv.test.js test/updater.test.js test/security.test.js test/operator-schema.test.js test/operator-payout-schema.test.js test/electron-secure-operator-store.test.js test/electron-device-link.test.js test/electron-managed-entitlement.test.js test/managed-courtney-client.test.js test/dashboard-design.test.js test/portal-seasonal-themes.test.js",
+    "test": "node --test test/sms.test.js test/greeting.test.js test/flows.test.js test/income.test.js test/notifications.test.js test/sound.test.js test/tv.test.js test/updater.test.js test/security.test.js test/operator-schema.test.js test/operator-payout-schema.test.js test/electron-secure-operator-store.test.js test/electron-device-link.test.js test/electron-managed-entitlement.test.js test/electron-data-backups.test.js test/hotspot.test.js test/managed-courtney-client.test.js test/dashboard-design.test.js test/portal-seasonal-themes.test.js",
     "test:all": "npm test && npm run test:site",
     "release": "node scripts/release.js",
     "release:notes": "node scripts/release-notes.js",

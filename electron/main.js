@@ -4,6 +4,7 @@ const { execFile } = require('child_process');
 const updater = require('./updater');
 const { isAllowedExternalUrl } = require('./external-links');
 const { createSecureOperatorStore } = require('./secure-operator-store');
+const { createDataBackupManager } = require('./data-backups');
 const { createDeviceLinkClient } = require('./device-link');
 const { canStartManagedTransaction } = require('./managed-entitlement');
 const { runSecureStorageSmoke } = require('./secure-storage-smoke');
@@ -14,6 +15,7 @@ app.setAppUserModelId('com.synthnet.hotspot');
 // Data lives in %APPDATA%\SYNTHNET\data (survives updates). Must be set BEFORE loading server modules.
 const DATA_DIR = path.join(app.getPath('userData'), 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
+const dataBackupManager = createDataBackupManager({ userDataDir: app.getPath('userData'), dataDir: DATA_DIR, safeStorage });
 process.env.SYNTHNET_DATA = DATA_DIR;
 const ENV_FILE = path.join(DATA_DIR, '.env');
 const ICON = path.join(__dirname, '..', 'build', 'icon.png');
@@ -62,6 +64,48 @@ function rememberRunningVersion(version) { try { fs.writeFileSync(RUNNING_VERSIO
 function openReleasePage(version) { shell.openExternal(`${WEBSITE_URL}/release?version=${encodeURIComponent(version)}&from=update`).catch(() => {}); }
 function openStatusPage() { shell.openExternal(`${WEBSITE_URL}/status?from=app&appVersion=${encodeURIComponent(app.getVersion())}&platform=${encodeURIComponent(process.platform)}&arch=${encodeURIComponent(process.arch)}`).catch(() => {}); }
 function openApprovedExternal(url) { if (isAllowedExternalUrl(url)) shell.openExternal(url).catch(() => {}); }
+
+async function createManualDataBackup() {
+  const result = dataBackupManager.createSnapshot({ reason: 'manual', toVersion: app.getVersion() });
+  await dialog.showMessageBox(win || undefined, {
+    type: result.ok ? 'info' : 'error', title: result.ok ? 'Recovery backup created' : 'Recovery backup failed',
+    message: result.ok ? (result.skipped === 'empty' ? 'There is no operator data to back up yet.' : 'An encrypted local recovery point was created.') : 'SYNTHNET could not create a recovery backup.',
+    detail: result.ok ? (result.snapshotId ? `${result.fileCount} files were protected. Backup ID: ${result.snapshotId}\nBackups are stored in this Windows user profile and are protected by Windows secure storage.` : '') : `No plaintext backup was written. Error: ${result.error}`,
+    buttons: ['OK'], noLink: true
+  });
+}
+
+async function restoreDataBackup() {
+  const selection = await dialog.showOpenDialog(win || undefined, {
+    title: 'Select a SYNTHNET recovery backup', defaultPath: dataBackupManager.backupDir,
+    properties: ['openDirectory'], buttonLabel: 'Inspect backup'
+  });
+  if (selection.canceled || !selection.filePaths?.[0]) return;
+  const inspection = dataBackupManager.inspectPath(selection.filePaths[0]);
+  if (!inspection.ok) {
+    await dialog.showMessageBox(win || undefined, { type: 'error', title: 'Backup could not be verified', message: 'SYNTHNET will not restore this folder.', detail: 'Choose a valid recovery snapshot created by this installation. The current operator data has not been changed.', buttons: ['OK'], noLink: true });
+    return;
+  }
+  const confirmation = await dialog.showMessageBox(win || undefined, {
+    type: 'warning', title: 'Restore SYNTHNET data?',
+    message: `Restore ${inspection.fileCount} files from ${inspection.snapshotId}?`,
+    detail: `This replaces the current local operator data on the next restart. The snapshot is associated with app v${inspection.toVersion || 'unknown'}; restoring it does not downgrade the installed app. A separate encrypted pre-restore recovery point will be created first. Backups can only be decrypted by Windows for the same user profile that created them. Close other SYNTHNET instances before continuing.`,
+    buttons: ['Continue to restore', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true
+  });
+  if (confirmation.response !== 0) return;
+  const queued = dataBackupManager.queueRestore(inspection.snapshotId);
+  if (!queued.ok) {
+    await dialog.showMessageBox(win || undefined, { type: 'error', title: 'Restore could not be queued', message: 'The current data was not changed.', detail: queued.error, buttons: ['OK'], noLink: true });
+    return;
+  }
+  const restart = await dialog.showMessageBox(win || undefined, {
+    type: 'warning', title: 'Restart to restore data',
+    message: 'The verified recovery point is queued and will be restored before SYNTHNET services start.',
+    detail: 'Choose Restart now to apply it. If you choose Later, the restore remains queued and will run the next time SYNTHNET starts.',
+    buttons: ['Restart now', 'Later'], defaultId: 1, cancelId: 1, noLink: true
+  });
+  if (restart.response === 0) { app.relaunch(); app.exit(0); }
+}
 
 function accountErrorMessage(error) {
   if (error?.message === 'secure_storage_unavailable' || error?.message === 'secure_storage_failed') return 'SYNTHNET could not safely protect the operator credential on this computer. No credential was kept. Check Windows account protection and try again.';
@@ -224,6 +268,10 @@ function buildMenus() {
       { label: 'Edit portal page, prices, till (portal.json)', click: () => openInNotepad(path.join(DATA_DIR, 'portal.json')) },
       { label: 'Open data folder', click: () => shell.openPath(DATA_DIR) },
       { type: 'separator' },
+      { label: 'Create encrypted recovery backup now', click: createManualDataBackup },
+      { label: 'Restore from recovery backup…', click: restoreDataBackup },
+      { label: 'Open recovery backups folder', click: () => shell.openPath(dataBackupManager.backupDir) },
+      { type: 'separator' },
       { label: 'Quit SYNTHNET (stops hotspot)', click: () => quit() }] },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }] },
     { label: 'Account', submenu: [
@@ -278,11 +326,23 @@ app.whenReady().then(async () => {
     else dialog.showErrorBox('SYNTHNET secure-storage smoke test', `FAIL — ${result.error || 'secure_storage_smoke_failed'}\nPlatform: ${result.platform}/${result.arch}\nResult: ${resultPath}`);
     return app.exit(result.ok ? 0 : 1);
   }
-  const previousRunningVersion = readPreviousRunningVersion();
-  rememberRunningVersion(app.getVersion());
   if (process.platform === 'win32' && !(await isAdmin())) {
     dialog.showErrorBox('Administrator required', 'SYNTHNET controls the Windows hotspot and network filter.\nRight-click SYNTHNET and choose "Run as administrator".');
     return app.exit(1);
+  }
+  const pendingRestore = dataBackupManager.processPendingRestore();
+  if (pendingRestore && !pendingRestore.ok) {
+    dialog.showErrorBox('SYNTHNET data restore failed', `No app services were started. Error: ${pendingRestore.error}\n${pendingRestore.fatal ? 'The previous data folder could not be put back automatically. Do not delete any .data-before-restore-* folders; contact support before retrying.' : 'The restore request was removed and the existing data was left unchanged.'}`);
+    return app.exit(1);
+  }
+  if (pendingRestore?.ok) dialog.showMessageBoxSync({ type: 'info', title: 'SYNTHNET data restored', message: 'The selected recovery point was restored before app services started.', detail: `${pendingRestore.fileCount} files were restored.${pendingRestore.preRestoreSnapshotId ? `\nPre-restore recovery point: ${pendingRestore.preRestoreSnapshotId}` : ''}${pendingRestore.cleanupWarning ? '\nThe old data folder could not be removed; it remains in the SYNTHNET user-data folder.' : ''}` });
+  const previousRunningVersion = readPreviousRunningVersion();
+  if (previousRunningVersion && updater.compareVersions(app.getVersion(), previousRunningVersion) > 0) {
+    const backup = dataBackupManager.createSnapshot({ reason: 'version-update', fromVersion: previousRunningVersion, toVersion: app.getVersion() });
+    if (!backup.ok) {
+      dialog.showErrorBox('SYNTHNET update paused for data safety', `SYNTHNET could not create the required encrypted recovery point before starting v${app.getVersion()}. No app services were started and the existing data was not intentionally changed.\n\nError: ${backup.error}\n\nCheck that Windows secure storage is available and that the disk has free space, then try launching SYNTHNET again.`);
+      return app.exit(1);
+    }
   }
   bootstrapEnv();
   operatorStore = createSecureOperatorStore({ safeStorage, filePath: path.join(DATA_DIR, 'operator-credential.enc'), platform: process.platform });
@@ -307,10 +367,25 @@ app.whenReady().then(async () => {
   const g = await gate.start();
   console.log('[gate]', g.active ? 'ACTIVE' : 'OFF: ' + g.reason);
   guard.start(gate, hotspot);                                           // watchdog: gate down => hotspot stopped
+  let startupSucceeded = true;
   if (!g.active && guard.required()) {
+    startupSucceeded = false;
     dialog.showMessageBox({ type: 'warning', title: 'Hotspot NOT started',
       message: 'The internet gate could not start, so the hotspot was not started (it would give free internet).', detail: g.reason });
   } else if (String(process.env.AUTO_START_HOTSPOT || 'true').toLowerCase() !== 'false') {
-    hotspot.run('apply').then((r) => console.log('[hotspot]', r.ok ? r.message : 'FAILED: ' + r.message));
+    const result = await hotspot.run('apply');
+    console.log('[hotspot]', result.ok ? result.message : 'FAILED: ' + result.message);
+    startupSucceeded = Boolean(result.ok);
+    if (!result.ok) {
+      const profile = result.internetProfile ? `\nWindows internet profile: ${result.internetProfile} (${result.connectivity || 'connectivity unknown'}).` : '';
+      const status = result.tetheringStatus ? `\nWindows tethering status: ${result.tetheringStatus}.` : '';
+      await dialog.showMessageBox(win || undefined, {
+        type: 'warning', title: 'Windows Mobile Hotspot did not start',
+        message: 'SYNTHNET could not start the hotspot. The dashboard is running; check the Internet gate status panel as well.',
+        detail: `${result.message || 'Windows returned no diagnostic message.'}${status}${profile}\n\nIf this followed a Windows Update, wait for Wi-Fi and the internet connection to reconnect, then select Start hotspot in Network controls. If it continues, check Settings > Network & internet > Mobile hotspot and share the exact Windows status shown here.`,
+        buttons: ['OK'], noLink: true
+      });
+    }
   }
+  if (startupSucceeded) rememberRunningVersion(app.getVersion());
 });

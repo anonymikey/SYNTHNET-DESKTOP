@@ -78,6 +78,6 @@ test('Windows x64 smoke routine exercises credential and entitlement storage the
   const encryptedFile = path.join(dir, 'run', 'operator-credential.enc');
   const result = runSecureStorageSmoke({ safeStorage: safeStorage(), filePath: encryptedFile, platform: 'win32', arch: 'x64' });
   assert.equal(result.ok, true); assert.equal(result.backend, 'DPAPI');
-  assert.deepEqual(result.checks, ['available', 'credential-encrypt-decrypt', 'opaque-file', 'entitlement-encrypt-decrypt', 'remove']);
+  assert.deepEqual(result.checks, ['available', 'credential-encrypt-decrypt', 'opaque-file', 'entitlement-encrypt-decrypt', 'remove', 'backup-aes-gcm-dpapi-round-trip', 'backup-metadata-and-payload-integrity', 'pre-restore-snapshot']);
   assert.equal(fs.existsSync(encryptedFile), false); assert.throws(() => runSecureStorageSmoke({ safeStorage: safeStorage(), filePath: encryptedFile, platform: 'linux', arch: 'x64' }), /smoke_requires_windows_x64/);
 });

@@ -47,3 +47,48 @@ test('dashboard assets are served through local admin routes and remain packaged
   assert.match(routes, /\/admin\/dashboard-shell\.js/);
   assert.ok(pkg.build.files.includes('admin-ui/**'));
 });
+
+test('festive message ideas are editable and reuse the existing opt-out-safe broadcast flow', () => {
+  const html = read('admin-ui/index.html');
+  const script = read('admin-ui/admin.js');
+  const content = read('docs/DESKTOP-POLICY-TERMS-FAQ.md');
+  assert.match(html, /id="festiveMessagesSection"/);
+  assert.match(html, /id="festiveTemplate"/);
+  assert.match(html, /id="festiveMessage"/);
+  assert.match(script, /Keep your loved ones connected this season/);
+  assert.match(script, /festiveUseSms/);
+  assert.match(script, /composer\.dispatchEvent\(new Event\('input'/);
+  const festiveCode = script.slice(script.indexOf('/* ---------- Festive operator messages ---------- */'), script.indexOf('/* ---------- First-run operator tour ---------- */'));
+  assert.doesNotMatch(festiveCode, /bcSend|\/sms\/broadcast/);
+  assert.match(html, /Do not message/);
+  assert.match(html, /Replace every bracketed prompt with your real offer, price, and end date/);
+  assert.match(content, /does not create artwork or send anything by itself/);
+});
+
+test('desktop policy, terms and FAQ are clearly drafts and describe verified data/recovery limits', () => {
+  const html = read('admin-ui/index.html');
+  const content = read('docs/DESKTOP-POLICY-TERMS-FAQ.md');
+  assert.match(html, /id="helpSection"/);
+  assert.match(html, /not an approved legal contract/);
+  assert.match(html, /does not implement a click-through acceptance flow/);
+  assert.match(content, /%APPDATA%\\SYNTHNET\\data/);
+  assert.match(content, /not cloud backups/);
+  assert.match(content, /KSh 400 per month or KSh 3,000 per year/);
+  assert.match(content, /SMS is not included/);
+  assert.match(content, /not automatically renew/);
+});
+
+test('v0.0.6 tour targets exist and remains available after completion', () => {
+  const html = read('admin-ui/index.html');
+  const script = read('admin-ui/admin.js');
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
+  const targets = [...script.matchAll(/\{ target: '#([^']+)'/g)].map((match) => match[1]);
+  assert.ok(targets.length >= 10, 'the existing tour should cover legacy and newly added operator areas');
+  for (const target of targets) assert.ok(ids.has(target), `tour target #${target} must exist`);
+  assert.match(script, /synthnetAdminTour\.v2/);
+  assert.match(script, /localStorage\.getItem\(TOUR_COMPLETION_KEY\) !== 'done'/);
+  assert.match(script, /completed \? 'Replay tour' : 'Start tour'/);
+  assert.match(html, /id="tourBtn"/);
+  assert.match(script, /Protect local data during upgrades/);
+  assert.match(script, /Recover from Windows hotspot delays/);
+});
