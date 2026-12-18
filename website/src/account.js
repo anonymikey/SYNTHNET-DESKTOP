@@ -219,15 +219,6 @@
       panel.hidden = false; const failed = document.createElement('p'); failed.className = 'empty-state'; failed.textContent = 'The owner review queue is temporarily unavailable.'; queue.append(failed);
     }
   }
-  async function loadEmailTemplatesAdmin(session) {
-    const panel = $('emailTemplatesPanel');
-    if (!panel) return;
-    try {
-      await request('/api/operator/admin/email-templates', { token: session.accessToken });
-      panel.hidden = false;
-      window.SYNTHNET_EMAIL_TEMPLATES?.init();
-    } catch { panel.hidden = true; }
-  }
   async function completePaystackCallback(session) {
     const params = new URLSearchParams(location.search);
     const reference = params.get('reference');
@@ -404,7 +395,7 @@
       if (session) {
         saveSession(session); showSignedIn(session.user || {}); if (callbackSession) say('Signed in successfully.');
         const [unused, subscription] = await Promise.all([loadInstallations(session), loadSubscription(session)]);
-        await Promise.all([loadPayoutSetup(session, subscription), loadPayoutAdminQueue(session), loadEmailTemplatesAdmin(session)]);
+        await Promise.all([loadPayoutSetup(session, subscription), loadPayoutAdminQueue(session)]);
         const savedCourtneyCheckout = readCourtneyCheckout();
         if (savedCourtneyCheckout) await checkCourtneyPayment(session, savedCourtneyCheckout, true);
         await completePaystackCallback(session);

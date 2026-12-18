@@ -20,7 +20,7 @@ test('Vercel deploys one API function and route modules stay outside api/', () =
   const files = fs.readdirSync(apiDir).filter((name) => name.endsWith('.js'));
   assert.deepEqual(files, ['index.js']);
   assert.equal(router.config.api.bodyParser, false);
-  assert.equal(router._test.routes.length, 30);
+  assert.equal(router._test.routes.length, 29);
   assert.ok(router._test.routes.includes('operator/billing/courtney/checkout'));
   assert.ok(router._test.routes.includes('operator/maintenance/cleanup'));
 });
