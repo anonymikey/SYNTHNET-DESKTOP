@@ -4,6 +4,11 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ## [Unreleased]
 
+<!-- Add plain-language notes under Unreleased. -->
+
+## [0.0.6] - 2026-12-18
+
+
 ### Added
 
 **Encrypted local recovery points.** SYNTHNET creates a protected recovery snapshot before starting a newer app version. Operators can also create a backup or restore a verified snapshot from the desktop menus. Restore creates a separate pre-restore recovery point first.
