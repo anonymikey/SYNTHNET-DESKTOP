@@ -142,3 +142,28 @@ body.has-release-announcement{overflow:hidden}
 @keyframes announcement-rise{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:700px){.release-announcement{padding:14px}.release-announcement-dialog{grid-template-columns:1fr;max-height:calc(100dvh - 28px);border-radius:20px}.release-announcement-art{min-height:175px;border-right:0;border-bottom:1px solid rgba(220,240,250,.08)}.release-announcement-copy{padding:27px 26px 25px}.release-announcement-kicker{margin-bottom:16px}.release-announcement-copy h2{font-size:clamp(35px,10vw,48px)}.release-announcement-description{margin:15px 0 21px;font-size:13px}.release-announcement-actions{align-items:stretch;flex-direction:column;gap:5px}.release-announcement-actions .button{width:100%}.release-announcement-later{align-self:center}.release-announcement-footnote{margin-top:14px;text-align:center}}
 @media(prefers-reduced-motion:reduce){.release-announcement-backdrop,.release-announcement-dialog{animation:none}.release-announcement-close{transition:none}}
+
+
+/* Release platform badges and lifecycle notices */
+.release-platform-badges{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.release-platform-badge,.release-platform-arch{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:5px 10px;border:1px solid rgba(139,233,245,.2);border-radius:8px;background:linear-gradient(135deg,rgba(34,211,238,.09),rgba(167,139,250,.08));color:#c9e8ee;font-size:11px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
+.release-platform-badge svg{width:15px;height:15px;fill:none;stroke:var(--cyan-soft);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.release-platform-arch{border-color:rgba(167,139,250,.28);background:rgba(167,139,250,.1);color:#d4c8ff;font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
+.release-state-label{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;font:700 9px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;white-space:nowrap}
+.release-state-label.is-current{color:var(--green);border-color:rgba(112,225,160,.3);background:rgba(112,225,160,.07)}
+.release-state-label.is-archived{color:#f4c66e;border-color:rgba(245,199,106,.27);background:rgba(245,199,106,.06)}
+.release-state-label.is-prerelease{color:#c2b1ff;border-color:rgba(167,139,250,.32);background:rgba(167,139,250,.08)}
+.release-archive-notice{display:flex;align-items:flex-start;gap:15px;margin:24px 0 0;padding:19px 21px;border:1px solid rgba(245,199,106,.34);border-radius:15px;background:linear-gradient(120deg,rgba(74,53,20,.34),rgba(31,24,20,.38));box-shadow:0 14px 40px rgba(0,0,0,.18)}
+.release-archive-notice strong{display:block;color:#ffe2a0;font-size:14px;letter-spacing:-.01em}
+.release-archive-notice p{margin:5px 0 0;color:#d2c7ae;font-size:12px;line-height:1.65}
+.release-archive-notice a{color:#ffe2a0;font-weight:750;text-decoration:underline;text-decoration-color:rgba(255,226,160,.45);text-underline-offset:3px}
+.release-archive-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid rgba(245,199,106,.4);border-radius:50%;background:rgba(245,199,106,.12);color:#ffd47d;font:800 14px ui-monospace,SFMono-Regular,Menlo,monospace}
+.release-history-notice{margin-bottom:3px}
+.release-prerelease-notice{border-color:rgba(167,139,250,.35);background:linear-gradient(120deg,rgba(58,43,98,.32),rgba(24,21,43,.38))}
+.release-prerelease-notice strong,.release-prerelease-notice a{color:#d7c9ff}
+.release-prerelease-notice p{color:#c6bddb}
+.release-prerelease-notice .release-archive-icon{border-color:rgba(167,139,250,.45);background:rgba(167,139,250,.12);color:#d7c9ff}
+@media(max-width:700px){.release-platform-badges{gap:6px;margin-top:12px}.release-platform-badge,.release-platform-arch{min-height:28px;padding:4px 8px;font-size:10px}.release-archive-notice{gap:11px;margin-top:18px;padding:15px}.release-archive-notice strong{font-size:13px}.release-archive-notice p{font-size:11px}.release-state-label{font-size:8px}}
+
+.nav-account-new-badge{display:inline-flex;align-items:center;margin-left:7px;padding:3px 6px;border:1px solid rgba(34,211,238,.4);border-radius:6px;background:linear-gradient(120deg,rgba(34,211,238,.17),rgba(167,139,250,.2));box-shadow:0 0 16px rgba(34,211,238,.1);color:#a8f5fb;font:800 8px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;vertical-align:2px}
+.mobile-nav .nav-account-new-badge{margin-left:8px}

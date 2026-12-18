@@ -28,7 +28,7 @@ class Element {
   querySelectorAll(selector) { return selector.startsWith('a[href]') ? this.focusables || [] : []; }
 }
 
-function makePage(release, storage = new Map(), { failHistory = false } = {}) {
+ function makePage(release, storage = new Map(), { failHistory = false, releases = [release] } = {}) {
   const ids = [
     'release-state', 'release-history', 'download-button', 'release-link', 'download-metric',
     'current-download-count', 'total-download-count', 'desktop-update-banner', 'desktop-update-title',
@@ -41,6 +41,14 @@ function makePage(release, storage = new Map(), { failHistory = false } = {}) {
   const backdrop = new Element('release-announcement-backdrop');
   const focusables = [nodes['release-announcement-close'], nodes['release-announcement-link'], nodes['release-announcement-later']];
   dialog.focusables = focusables;
+  const accountBadgeLinks = [new Element('desktop-account-link'), new Element('mobile-account-link')];
+  const accountNewBadges = accountBadgeLinks.map((link) => {
+    const badge = new Element('operator-account-new-badge');
+    badge.removed = false;
+    badge.remove = () => { badge.removed = true; };
+    link.descendants = { '.nav-account-new-badge': badge };
+    return badge;
+  });
   for (const node of [...Object.values(nodes), dialog, backdrop]) node.ownerDocument = null;
   const body = new Element('body');
   body.classList = { values: new Set(), add(name) { this.values.add(name); }, remove(name) { this.values.delete(name); } };
@@ -53,6 +61,7 @@ function makePage(release, storage = new Map(), { failHistory = false } = {}) {
       if (selector === '.menu-toggle' || selector === '.release-announcement-dialog' || selector === '.release-announcement-backdrop') return null;
       return null;
     },
+    querySelectorAll(selector) { return selector === '[data-account-new-link]' ? accountBadgeLinks : []; },
     addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); },
     dispatch(type, event) { for (const handler of this.listeners[type] || []) handler({ preventDefault() { this.prevented = true; }, ...event }); }
   };
@@ -64,10 +73,10 @@ function makePage(release, storage = new Map(), { failHistory = false } = {}) {
     setItem(key, value) { storage.set(key, String(value)); },
     removeItem(key) { storage.delete(key); }
   };
-  const fetch = async (url) => failHistory && url === '/api/releases' ? ({ ok: false, json: async () => ({}) }) : ({ ok: true, json: async () => url === '/api/latest' ? { release } : { releases: [release] } });
+  const fetch = async (url) => failHistory && url === '/api/releases' ? ({ ok: false, json: async () => ({}) }) : ({ ok: true, json: async () => url === '/api/latest' ? { release } : { releases } });
   const context = { document, window: { location: { search: '' } }, localStorage, fetch, URLSearchParams, Intl, Date, Number, String, Error, Array, Object, encodeURIComponent };
   vm.runInNewContext(appSource, context, { filename: 'website/src/app.js' });
-  return { nodes, dialog, backdrop, document, body, localStorage, storage, focusables };
+  return { nodes, dialog, backdrop, document, body, localStorage, storage, focusables, accountBadgeLinks, accountNewBadges };
 }
 
 const flushStartup = async () => { await new Promise((resolve) => setImmediate(resolve)); await Promise.resolve(); };
@@ -117,11 +126,46 @@ test('latest-release announcement does not wait for release-history API availabi
   assert.match(page.nodes['release-announcement-version'].textContent, /0\.0\.6/);
 });
 
+test('homepage history warns about archived releases and links to the newest stable version', async () => {
+  const latest = { version: '0.0.7', tag: 'v0.0.7', name: 'SYNTHNET Desktop v0.0.7', publishedAt: '2026-12-18T00:00:00Z', installer: { name: 'SYNTHNET-Setup-0.0.7.exe' }, notes: 'Latest stable.' };
+  const old = { version: '0.0.6', tag: 'v0.0.6', name: 'SYNTHNET Desktop v0.0.6', publishedAt: '2026-12-17T00:00:00Z', installer: { name: 'SYNTHNET-Setup-0.0.6.exe' }, notes: 'Previous build.' };
+  const page = makePage(latest, new Map(), { releases: [latest, old] });
+  await flushStartup();
+  const html = page.nodes['release-history'].innerHTML;
+  assert.match(html, /Older releases are archived/);
+  assert.match(html, /no longer maintained by SYNTHNET and may be unsafe/i);
+  assert.match(html, /href="\/release\?version=0\.0\.7"/);
+  assert.match(html, /Windows 10/);
+  assert.match(html, /Windows 11/);
+  assert.match(html, /LATEST STABLE/);
+  assert.match(html, /ARCHIVED/);
+});
+
+test('operator account NEW badge disappears after three link interactions and stays dismissed', async () => {
+  const storage = new Map();
+  const page = makePage({ version: '0.0.7', name: 'SYNTHNET Desktop v0.0.7' }, storage);
+  await flushStartup();
+  assert.equal(page.accountNewBadges.every((badge) => !badge.removed), true);
+  page.accountBadgeLinks[0].dispatch('click');
+  page.accountBadgeLinks[1].dispatch('click');
+  assert.equal(storage.get('synthnet:operator-account-new:interactions'), '2');
+  assert.equal(page.accountNewBadges.every((badge) => !badge.removed), true);
+  page.accountBadgeLinks[0].dispatch('click');
+  assert.equal(storage.get('synthnet:operator-account-new:interactions'), '3');
+  assert.equal(page.accountNewBadges.every((badge) => badge.removed), true);
+
+  const returningPage = makePage({ version: '0.0.7', name: 'SYNTHNET Desktop v0.0.7' }, storage);
+  await flushStartup();
+  assert.equal(returningPage.accountNewBadges.every((badge) => badge.removed), true);
+});
+
 test('homepage dialog has accessible semantics while the app-version banner remains distinct', () => {
   const homepage = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
   assert.match(homepage, /id="release-announcement"/);
   assert.match(homepage, /role="dialog" aria-modal="true" aria-labelledby="release-announcement-heading" aria-describedby="release-announcement-description"/);
   assert.match(homepage, /id="desktop-update-banner"/);
+  assert.equal((homepage.match(/data-account-new-link/g) || []).length, 2);
+  assert.equal((homepage.match(/class="nav-account-new-badge"/g) || []).length, 2);
   assert.equal((homepage.match(/\/assets\/synthnet-release-artwork\.png/g) || []).length, 2);
   assert.match(homepage, /figure class="showcase-art glass"/);
   assert.match(appSource, /renderDesktopUpdateBanner\(latest\.release\)/);

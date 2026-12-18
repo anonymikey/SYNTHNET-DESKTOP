@@ -17,6 +17,22 @@
     }));
   }
 
+  const accountBadgeLinks = document.querySelectorAll('[data-account-new-link]');
+  const accountBadgeStorageKey = 'synthnet:operator-account-new:interactions';
+  const accountBadgeDismissAfter = 3;
+  let accountBadgeInteractions = 0;
+  const hideAccountNewBadges = () => accountBadgeLinks.forEach((link) => {
+    const badge = link.querySelector('.nav-account-new-badge');
+    if (badge) badge.remove();
+  });
+  try { accountBadgeInteractions = Math.max(0, Number(localStorage.getItem(accountBadgeStorageKey)) || 0); } catch { /* keep navigation working when storage is unavailable */ }
+  if (accountBadgeInteractions >= accountBadgeDismissAfter) hideAccountNewBadges();
+  else accountBadgeLinks.forEach((link) => link.addEventListener('click', () => {
+    accountBadgeInteractions = Math.min(accountBadgeDismissAfter, accountBadgeInteractions + 1);
+    try { localStorage.setItem(accountBadgeStorageKey, String(accountBadgeInteractions)); } catch { /* count this page session even if storage is unavailable */ }
+    if (accountBadgeInteractions >= accountBadgeDismissAfter) hideAccountNewBadges();
+  }));
+
   const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
   const safeMarkdown = (value) => escapeHtml(String(value || '').slice(0, 6000))
     .replace(/^### (.+)$/gm, '<strong>$1</strong>')
@@ -132,7 +148,13 @@
   const renderHistory = (releases) => {
     if (!history) return;
     if (!Array.isArray(releases) || !releases.length) { history.innerHTML = '<p class="history-loading">No published releases are available yet.</p>'; return; }
-    history.innerHTML = releases.map((release) => { const version = release.version ? `v${release.version}` : (release.tag || 'release'); const pageLabel = `View ${version} release details`; const internalUrl = `/release?version=${encodeURIComponent(release.version || release.tag || '')}`; return `<article class="release-item"><div><div class="release-date">${escapeHtml(formatDate(release.publishedAt))}</div><div class="release-tag">${escapeHtml(release.tag || release.version || '')}</div></div><div><h3>${escapeHtml(release.name || 'SYNTHNET release')}</h3><p>${safeMarkdown(release.notes || 'Release notes were not provided.')}</p></div><a class="release-link" href="${internalUrl}" aria-label="${escapeHtml(pageLabel)}">${escapeHtml(pageLabel)} ↗</a></article>`; }).join('');
+    const latest = releases.find((release) => !release.prerelease && release.installer) || releases.find((release) => !release.prerelease) || releases[0];
+    const latestVersion = String(latest.version || latest.tag || '').replace(/^v/i, '');
+    const latestUrl = `/release?version=${encodeURIComponent(latest.version || latest.tag || '')}`;
+    const desktopIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.25" y="3.5" width="17.5" height="13" rx="1.8"></rect><path d="M8 20.5h8M12 16.5v4"></path></svg>';
+    const platformBadges = `<div class="release-platform-badges" role="group" aria-label="Supported platform: Windows 10 and Windows 11, x64"><span class="release-platform-badge">${desktopIcon}<span>Windows 10</span></span><span class="release-platform-badge">${desktopIcon}<span>Windows 11</span></span><span class="release-platform-arch">x64</span></div>`;
+    const archiveNotice = releases.some((release) => release !== latest) ? `<aside class="release-archive-notice release-history-notice" role="note"><span class="release-archive-icon" aria-hidden="true">!</span><div><strong>Older releases are archived</strong><p>Previous versions are no longer maintained by SYNTHNET and may be unsafe or miss important fixes. Always choose the newest stable release: <a href="${latestUrl}">v${escapeHtml(latestVersion)}</a>.</p></div></aside>` : '';
+    history.innerHTML = `${archiveNotice}${releases.map((release) => { const releaseVersion = String(release.version || release.tag || '').replace(/^v/i, ''); const version = `v${releaseVersion || 'release'}`; const pageLabel = `View ${version} release details`; const internalUrl = `/release?version=${encodeURIComponent(release.version || release.tag || '')}`; const state = release.prerelease ? '<span class="release-state-label is-prerelease">PRE-RELEASE</span>' : release === latest ? '<span class="release-state-label is-current">LATEST STABLE</span>' : '<span class="release-state-label is-archived">ARCHIVED</span>'; return `<article class="release-item"><div><div class="release-date">${escapeHtml(formatDate(release.publishedAt))}</div><div class="release-tag">${escapeHtml(release.tag || version)}</div>${state}</div><div><h3>${escapeHtml(release.name || 'SYNTHNET release')}</h3>${platformBadges}<p>${safeMarkdown(release.notes || 'Release notes were not provided.')}</p></div><a class="release-link" href="${internalUrl}" aria-label="${escapeHtml(pageLabel)}">${escapeHtml(pageLabel)} ↗</a></article>`; }).join('')}`;
   };
   const latestRequest = api('/api/latest');
   latestRequest.then((latest) => renderReleaseAnnouncement(latest.release)).catch(() => {});
