@@ -201,6 +201,12 @@ test('Courtney API secrets remain server-side and UI keeps Paystack selectable o
   const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261216000100_courtney_operator_billing.sql'), 'utf8');
   const rateMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261216000200_operator_billing_rate_limit_scopes.sql'), 'utf8');
   assert.match(html, /id="billingProviderCourtney"/); assert.match(html, /id="billingProviderPaystack"[^>]*disabled/);
+  assert.match(html, /id="paystackBillingHint"/); assert.match(html, /id="paystackBillingSummary"/);
+  assert.doesNotMatch(html, /Unavailable until SYNTHNET enables live Paystack billing|Paystack remains unavailable until its live account is approved/);
+  assert.match(script, /billingAvailabilityState === 'ready' && billingProviders\.paystack/);
+  assert.match(script, /classList\.toggle\('is-unavailable', !paystackAvailable\)/);
+  assert.match(script, /paystackHint\.textContent = 'Availability could not be checked\. Refresh to retry\.'/);
+  assert.match(script, /billingAvailabilityState = 'error'/);
   assert.match(script, /\/api\/operator\/billing\/courtney\/checkout/); assert.match(script, /\/api\/operator\/billing\/courtney\/status/);
   assert.doesNotMatch(script, /COURTNEY_OPERATOR_BILLING_API_(?:KEY|SECRET)|payment_account_id\s*:/);
   assert.match(migration, /courtney_operator_billing_payments/); assert.match(migration, /courtney_access_billing/);

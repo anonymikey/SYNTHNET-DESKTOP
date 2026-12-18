@@ -9,6 +9,7 @@
   const saveSession = (session) => sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, expiresAt: Date.now() + Math.max(60, Number(session.expiresIn) || 3600) * 1000 }));
   const clearSession = () => sessionStorage.removeItem(SESSION_KEY);
   let billingProviders = { courtneytech: false, paystack: false };
+  let billingAvailabilityState = 'loading';
   let billingBusy = false;
   let courtneyPollTimer = null;
   const readCourtneyCheckout = () => { try { return JSON.parse(sessionStorage.getItem(COURTNEY_CHECKOUT_KEY) || 'null'); } catch { return null; } };
@@ -18,7 +19,25 @@
   function updateBillingControls() {
     const courtney = $('billingProviderCourtney'), paystack = $('billingProviderPaystack');
     courtney.disabled = !billingProviders.courtneytech;
-    paystack.disabled = !billingProviders.paystack;
+    const paystackAvailable = billingAvailabilityState === 'ready' && billingProviders.paystack;
+    const paystackLabel = paystack.closest('.payment-method');
+    const paystackHint = $('paystackBillingHint');
+    const paystackSummary = $('paystackBillingSummary');
+    paystack.disabled = !paystackAvailable;
+    paystackLabel?.classList.toggle('is-unavailable', !paystackAvailable);
+    if (billingAvailabilityState === 'loading') {
+      paystackHint.textContent = 'Checking availability…';
+      paystackSummary.textContent = 'Checking available payment methods…';
+    } else if (billingAvailabilityState === 'error') {
+      paystackHint.textContent = 'Availability could not be checked. Refresh to retry.';
+      paystackSummary.textContent = 'We could not check billing options. Refresh the page to try again.';
+    } else if (paystackAvailable) {
+      paystackHint.textContent = 'Available for SYNTHNET operator subscription payments.';
+      paystackSummary.textContent = 'Paystack checkout is available for your operator subscription.';
+    } else {
+      paystackHint.textContent = 'Not currently enabled by SYNTHNET.';
+      paystackSummary.textContent = 'Paystack checkout is not currently available.';
+    }
     if (!billingProviders.courtneytech && billingProviders.paystack) paystack.checked = true;
     else if (billingProviders.courtneytech && !billingProviders.paystack) courtney.checked = true;
     const provider = selectedBillingProvider();
@@ -71,6 +90,7 @@
     try {
       const result = await request('/api/operator/billing/status', { token: session.accessToken });
       billingProviders = { courtneytech: result.providers?.courtneytech === true, paystack: result.providers?.paystack === true };
+      billingAvailabilityState = 'ready';
       updateBillingControls();
       const sub = result.subscription;
       if (!sub) { box.textContent = 'No active Courtney Tech access subscription. Choose a period below to continue.'; return null; }
@@ -84,7 +104,12 @@
         box.textContent = `Subscription status: ${String(sub.status || 'inactive')}. Choose a period below to activate access.`;
       }
       return sub;
-    } catch { box.textContent = 'Subscription status is temporarily unavailable. Checkout will still verify payment on the server.'; return null; }
+    } catch {
+      billingAvailabilityState = 'error';
+      updateBillingControls();
+      box.textContent = 'Subscription status is temporarily unavailable. Checkout will still verify payment on the server.';
+      return null;
+    }
   }
   let payoutSubscriptionActive = false;
   async function loadPayoutSetup(session, subscription) {

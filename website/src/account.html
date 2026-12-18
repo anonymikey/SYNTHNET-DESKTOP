@@ -58,7 +58,7 @@
             </label>
             <label class="payment-method is-unavailable" for="billingProviderPaystack">
               <input id="billingProviderPaystack" name="operatorBillingProvider" type="radio" value="paystack" disabled>
-              <span><strong>Paystack</strong><small>Unavailable until SYNTHNET enables live Paystack billing.</small></span>
+              <span><strong>Paystack</strong><small id="paystackBillingHint">Checking availability…</small></span>
             </label>
           </fieldset>
           <div id="courtneyPhoneGroup" class="billing-phone-group">
@@ -72,7 +72,7 @@
             <button class="plan-button" data-interval="monthly" type="button"><strong>KSh 400</strong><span>per month</span><small>Pay with the selected method</small></button>
             <button class="plan-button" data-interval="yearly" type="button"><strong>KSh 3,000</strong><span>per year</span><small>Pay with the selected method</small></button>
           </div>
-          <p class="subscription-footnote">SMS usage is separate and is not included. CourtneyTech billing is a prepaid access period; renewal is manual. Paystack remains unavailable until its live account is approved and enabled.</p>
+          <p class="subscription-footnote">SMS usage is separate and is not included. CourtneyTech billing is a prepaid access period; renewal is manual. <span id="paystackBillingSummary" aria-live="polite">Checking available payment methods…</span></p>
         </section>
         <section class="payout-panel" aria-labelledby="payoutTitle">
           <p class="eyebrow">HOTSPOT CUSTOMER PAYMENTS</p>
