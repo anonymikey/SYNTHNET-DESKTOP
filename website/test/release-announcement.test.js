@@ -122,6 +122,8 @@ test('homepage dialog has accessible semantics while the app-version banner rema
   assert.match(homepage, /id="release-announcement"/);
   assert.match(homepage, /role="dialog" aria-modal="true" aria-labelledby="release-announcement-heading" aria-describedby="release-announcement-description"/);
   assert.match(homepage, /id="desktop-update-banner"/);
+  assert.equal((homepage.match(/\/assets\/synthnet-release-artwork\.png/g) || []).length, 2);
+  assert.match(homepage, /figure class="showcase-art glass"/);
   assert.match(appSource, /renderDesktopUpdateBanner\(latest\.release\)/);
   assert.match(appSource, /renderReleaseAnnouncement\(latest\.release\)/);
 });
