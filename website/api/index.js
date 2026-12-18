@@ -9,6 +9,7 @@ const routes = new Map([
   ['releases', require('../server/api/releases')],
   ['status', require('../server/api/status')],
   ['waitlist', require('../server/api/waitlist')],
+  ['operator/admin/email-templates', require('../server/api/operator/admin/email-templates')],
   ['operator/admin/payout-accounts', require('../server/api/operator/admin/payout-accounts')],
   ['operator/auth/refresh', require('../server/api/operator/auth/refresh')],
   ['operator/auth/request-link', require('../server/api/operator/auth/request-link')],

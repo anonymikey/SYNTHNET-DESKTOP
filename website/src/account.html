@@ -118,6 +118,33 @@
           <h2 id="payoutAdminTitle">Payout setup requests</h2>
           <div id="payoutAdminQueue" class="payout-admin-queue" aria-live="polite"></div>
         </section>
+        <section id="emailTemplatesPanel" class="email-templates-panel" aria-labelledby="emailTemplatesTitle" hidden>
+          <p class="eyebrow">OWNER TOOLS</p>
+          <h2 id="emailTemplatesTitle">Sign-in email templates</h2>
+          <p class="payout-copy">Edit the subject line and HTML, check the live preview, then paste each part into Supabase under <strong>Authentication → Email Templates</strong>. Save the subject in <strong>Subject</strong> and the HTML in the message body of the matching template. Edits are saved in this browser only.</p>
+          <p class="payout-copy"><strong>Before you send:</strong> in Supabase → Authentication → URL Configuration, set <strong>Site URL</strong> to <code>https://synthnetdesktop.anonymiketech.space</code> and add <code>https://synthnetdesktop.anonymiketech.space/account</code> under <strong>Redirect URLs</strong>. If Site URL is still localhost, sign-in links in the email open localhost.</p>
+          <div class="template-toolbar">
+            <label for="emailTemplateSelect">Template</label>
+            <select id="emailTemplateSelect"></select>
+          </div>
+          <div class="template-editor">
+            <label for="emailTemplateSubject">Subject line</label>
+            <input id="emailTemplateSubject" type="text" maxlength="200" autocomplete="off">
+            <label for="emailTemplateHtml">HTML code</label>
+            <textarea id="emailTemplateHtml" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="emailTemplateHint"></textarea>
+            <p id="emailTemplateHint" class="fine-print">Keep Supabase variables such as <code>{{ .ConfirmationURL }}</code> and <code>{{ .Email }}</code> as they are. The preview replaces them with sample values.</p>
+            <div class="template-actions">
+              <button id="copyTemplateSubject" class="quiet-button" type="button">Copy subject</button>
+              <button id="copyTemplateHtml" class="quiet-button" type="button">Copy HTML</button>
+              <button id="resetEmailTemplate" class="quiet-button" type="button">Reset to default</button>
+            </div>
+            <p id="emailTemplateStatus" class="template-status" role="status" aria-live="polite"></p>
+          </div>
+          <p class="eyebrow preview-eyebrow">LIVE PREVIEW</p>
+          <div class="template-preview-frame">
+            <iframe id="emailTemplatePreview" title="Email template preview" sandbox=""></iframe>
+          </div>
+        </section>
         <div class="coming-next"><strong>Separate SMS billing is not enabled yet.</strong><span>Your SMS balance and usage will appear here after retail rates and the official BlessedTexts API contract are confirmed.</span></div>
       </section>
 
@@ -126,6 +153,7 @@
     </section>
     <footer>Keep control of your network. <span>© <span id="year">2026</span> SYNTHNET</span></footer>
   </main>
+  <script src="/email-templates.js" defer></script>
   <script src="/account.js" defer></script>
 </body>
 </html>

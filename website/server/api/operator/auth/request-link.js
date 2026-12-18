@@ -25,7 +25,7 @@ module.exports = async function requestLink(req, res) {
   if (!emailLimit.allowed) return genericResponse(res);
   let site;
   try { site = new URL(process.env.SITE_URL || 'https://synthnetdesktop.anonymiketech.space'); } catch { return json(res, 503, { error: 'account_service_not_configured' }); }
-  if (site.protocol !== 'https:') return json(res, 503, { error: 'account_service_not_configured' });
+  if (site.protocol !== 'https:' || /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/i.test(site.hostname)) site = new URL('https://synthnetdesktop.anonymiketech.space');
   const redirectTo = `${site.origin}/account`;
   const result = await db.call(`/auth/v1/otp?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: 'POST', body: { email, create_user: true }
