@@ -147,7 +147,13 @@ body.has-release-announcement{overflow:hidden}
 /* Release platform badges and lifecycle notices */
 .release-platform-badges{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
 .release-platform-badge,.release-platform-arch{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:5px 10px;border:1px solid rgba(139,233,245,.2);border-radius:8px;background:linear-gradient(135deg,rgba(34,211,238,.09),rgba(167,139,250,.08));color:#c9e8ee;font-size:11px;font-weight:650;letter-spacing:.01em;white-space:nowrap}
-.release-platform-badge svg{width:15px;height:15px;fill:none;stroke:var(--cyan-soft);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.release-platform-badge svg{width:16px;height:16px;fill:currentColor;stroke:none;flex:0 0 auto}
+.release-platform-badge .windows-10-icon{color:#00a4ef}
+.release-platform-badge .windows-11-icon{color:#0878d1}
+.release-platform-badge .windows-11-icon rect:nth-child(1){fill:#20a8f0}
+.release-platform-badge .windows-11-icon rect:nth-child(2){fill:#0878d1}
+.release-platform-badge .windows-11-icon rect:nth-child(3){fill:#1096e0}
+.release-platform-badge .windows-11-icon rect:nth-child(4){fill:#0067b8}
 .release-platform-arch{border-color:rgba(167,139,250,.28);background:rgba(167,139,250,.1);color:#d4c8ff;font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em}
 .release-state-label{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;font:700 9px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;white-space:nowrap}
 .release-state-label.is-current{color:var(--green);border-color:rgba(112,225,160,.3);background:rgba(112,225,160,.07)}
@@ -158,7 +164,7 @@ body.has-release-announcement{overflow:hidden}
 .release-archive-notice p{margin:5px 0 0;color:#d2c7ae;font-size:12px;line-height:1.65}
 .release-archive-notice a{color:#ffe2a0;font-weight:750;text-decoration:underline;text-decoration-color:rgba(255,226,160,.45);text-underline-offset:3px}
 .release-archive-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid rgba(245,199,106,.4);border-radius:50%;background:rgba(245,199,106,.12);color:#ffd47d;font:800 14px ui-monospace,SFMono-Regular,Menlo,monospace}
-.release-history-notice{margin-bottom:3px}
+.release-history-notice{margin:14px 0 0;padding:13px 15px}
 .release-prerelease-notice{border-color:rgba(167,139,250,.35);background:linear-gradient(120deg,rgba(58,43,98,.32),rgba(24,21,43,.38))}
 .release-prerelease-notice strong,.release-prerelease-notice a{color:#d7c9ff}
 .release-prerelease-notice p{color:#c6bddb}

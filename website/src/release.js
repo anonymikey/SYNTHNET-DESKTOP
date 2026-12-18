@@ -29,8 +29,9 @@
       : !isCurrent
         ? `<aside class="release-archive-notice" role="note"><span class="release-archive-icon" aria-hidden="true">!</span><div><strong>Archived release — no longer maintained</strong><p>This version is no longer maintained by SYNTHNET and may be unsafe or miss important security fixes. Always choose the newest stable release: <a href="${latestHref}">v${escapeHtml(latestVersion)}</a>.</p></div></aside>`
         : '';
-    const desktopIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.25" y="3.5" width="17.5" height="13" rx="1.8"></rect><path d="M8 20.5h8M12 16.5v4"></path></svg>';
-    const platformBadges = `<div class="release-platform-badges" role="group" aria-label="Supported platform: Windows 10 and Windows 11, x64"><span class="release-platform-badge">${desktopIcon}<span>Windows 10</span></span><span class="release-platform-badge">${desktopIcon}<span>Windows 11</span></span><span class="release-platform-arch">x64</span></div>`;
+    const windows10Icon = '<svg class="windows-10-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.4 5.2 10.8 4v7.1H2.4zm9.7-1.4L21.6 2.4v8.7h-9.5zM2.4 12.3h8.4v7.2l-8.4-1.2zm9.7 0h9.5v8.7l-9.5-1.3z"></path></svg>';
+    const windows11Icon = '<svg class="windows-11-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="8.7" height="8.7" rx="1.2"></rect><rect x="12.8" y="2.5" width="8.7" height="8.7" rx="1.2"></rect><rect x="2.5" y="12.8" width="8.7" height="8.7" rx="1.2"></rect><rect x="12.8" y="12.8" width="8.7" height="8.7" rx="1.2"></rect></svg>';
+    const platformBadges = `<div class="release-platform-badges" role="group" aria-label="Supported platform: Windows 10 and Windows 11, x64"><span class="release-platform-badge">${windows10Icon}<span>Windows 10</span></span><span class="release-platform-badge">${windows11Icon}<span>Windows 11</span></span><span class="release-platform-arch">x64</span></div>`;
     const index = releases.indexOf(release);
     const previous = index >= 0 ? releases.slice(index + 1) : [];
     const latestLabel = isCurrent ? '<span class="release-state-label is-current">LATEST STABLE</span>' : '';

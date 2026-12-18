@@ -126,19 +126,24 @@ test('latest-release announcement does not wait for release-history API availabi
   assert.match(page.nodes['release-announcement-version'].textContent, /0\.0\.6/);
 });
 
-test('homepage history warns about archived releases and links to the newest stable version', async () => {
-  const latest = { version: '0.0.7', tag: 'v0.0.7', name: 'SYNTHNET Desktop v0.0.7', publishedAt: '2026-12-18T00:00:00Z', installer: { name: 'SYNTHNET-Setup-0.0.7.exe' }, notes: 'Latest stable.' };
-  const old = { version: '0.0.6', tag: 'v0.0.6', name: 'SYNTHNET Desktop v0.0.6', publishedAt: '2026-12-17T00:00:00Z', installer: { name: 'SYNTHNET-Setup-0.0.6.exe' }, notes: 'Previous build.' };
+test('homepage history warns only on archived v0.0.5 and links back to current v0.0.6', async () => {
+  const latest = { version: '0.0.6', tag: 'v0.0.6', name: 'SYNTHNET v0.0.6', publishedAt: '2026-12-18T12:35:07Z', installer: { name: 'SYNTHNET-Setup-0.0.6.exe' }, notes: 'Latest stable.' };
+  const old = { version: '0.0.5', tag: 'v0.0.5', name: 'SYNTHNET v0.0.5', publishedAt: '2026-11-10T07:32:06Z', installer: { name: 'SYNTHNET-Setup-0.0.5.exe' }, notes: 'Previous build.' };
   const page = makePage(latest, new Map(), { releases: [latest, old] });
   await flushStartup();
   const html = page.nodes['release-history'].innerHTML;
-  assert.match(html, /Older releases are archived/);
-  assert.match(html, /no longer maintained by SYNTHNET and may be unsafe/i);
-  assert.match(html, /href="\/release\?version=0\.0\.7"/);
-  assert.match(html, /Windows 10/);
-  assert.match(html, /Windows 11/);
-  assert.match(html, /LATEST STABLE/);
-  assert.match(html, /ARCHIVED/);
+  const cards = html.split('<article class="release-item">').slice(1);
+  assert.equal(cards.length, 2);
+  assert.match(cards[0], /LATEST STABLE/);
+  assert.doesNotMatch(cards[0], /release-history-notice|no longer maintained|may be unsafe/i);
+  assert.match(cards[0], /Windows 10/);
+  assert.match(cards[0], /windows-10-icon/);
+  assert.match(cards[0], /windows-11-icon/);
+  assert.match(cards[1], /ARCHIVED/);
+  assert.match(cards[1], /release-history-notice/);
+  assert.match(cards[1], /Archived release — no longer maintained/);
+  assert.match(cards[1], /no longer maintained by SYNTHNET and may be unsafe/i);
+  assert.match(cards[1], /href="\/release\?version=0\.0\.6"/);
 });
 
 test('operator account NEW badge disappears after three link interactions and stays dismissed', async () => {
