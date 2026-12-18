@@ -4,7 +4,21 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ## [Unreleased]
 
-<!-- Add plain-language notes under Unreleased. -->
+### Added
+
+**Encrypted local recovery points.** SYNTHNET creates a protected recovery snapshot before starting a newer app version. Operators can also create a backup or restore a verified snapshot from the desktop menus. Restore creates a separate pre-restore recovery point first.
+
+**Seasonal portal messages and templates.** Operators can choose festive Christmas and New Year portal designs and messages to welcome customers and share offers.
+
+**Replayable operator tour and help content.** Operators can replay the onboarding tour and review the desktop policy, terms, and FAQs.
+
+### Changed
+
+**Operator update prompts and notifications.** Scheduled checks prompt once for each new release. Operators can use the manual check to see the prompt again, and update notices in the notification bell link to the Updates & data safety panel. Downloading and installing remain operator-controlled; the app does not auto-download, install, or restart.
+
+### Fixed
+
+**Hotspot startup resilience.** Improved startup handling for Windows network state changes so the desktop can recover more reliably after Windows updates while keeping the internet gate in front of hotspot startup.
 
 ## [0.0.5] - 2026-11-10
 
