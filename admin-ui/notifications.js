@@ -7,7 +7,7 @@
   const BASE_TITLE = document.title;
   const LEVEL = { info: { dot: 'bg-cyan-400', bar: 'border-cyan-400/60', txt: 'text-cyan-300' }, success: { dot: 'bg-emerald-400', bar: 'border-emerald-400/70', txt: 'text-emerald-300' },
     warning: { dot: 'bg-amber-400', bar: 'border-amber-400/70', txt: 'text-amber-300' }, critical: { dot: 'bg-rose-400', bar: 'border-rose-400/80', txt: 'text-rose-300' } };
-  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', admin: null, system: null };
+  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', admin: null, system: null, updates: 'updatesSection' };
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 
   let items = [], counts = { unread: 0, unseen: 0, latestRev: 0, topLevel: 'info', byCategory: {} }, cats = [], muted = [], timer = null;

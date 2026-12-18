@@ -95,6 +95,19 @@ test('update notice: first run welcomes, a new version announces itself once', (
   assert.equal(events.list().items.filter((x) => /updated to/.test(x.title)).length, 1, 'not repeated on the next start');
 });
 
+test('update-ready bell notice is categorized and links operators to the update panel', () => {
+  events.clear({ scope: 'all' });
+  const notice = events.emit({ category: 'updates', level: 'info', title: 'SYNTHNET v0.0.6 is ready', message: 'Review the release notes.', meta: { releaseVersion: '0.0.6' } });
+  assert.equal(notice.category, 'updates');
+  assert.equal(notice.meta.releaseVersion, '0.0.6');
+  assert.ok(events.CATEGORIES.some((category) => category.id === 'updates'));
+  const notificationUi = fs.readFileSync(path.join(__dirname, '..', 'admin-ui', 'notifications.js'), 'utf8');
+  assert.match(notificationUi, /updates:\s*'updatesSection'/);
+  const dashboardUi = fs.readFileSync(path.join(__dirname, '..', 'admin-ui', 'admin.js'), 'utf8');
+  assert.match(dashboardUi, /will not update automatically/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'admin-ui', 'index.html'), 'utf8'), /Review release &amp; download/);
+});
+
 /* ---------------- what the platform records ---------------- */
 test('the bell API needs the admin token', async () => {
   assert.equal((await call('/api/admin/notifications', null, { noAuth: true })).status, 401);

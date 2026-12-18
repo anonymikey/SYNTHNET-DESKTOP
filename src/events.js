@@ -17,7 +17,7 @@ const MAX_ITEMS = 1500, MAX_AGE_MS = 90 * 86400e3;
 const LEVELS = ['info', 'success', 'warning', 'critical'];
 const CATEGORIES = [
   { id: 'payments', label: 'Payments', icon: '💰' }, { id: 'customers', label: 'Customers', icon: '👤' }, { id: 'outage', label: 'Outages', icon: '📡' },
-  { id: 'sms', label: 'SMS', icon: '✉️' }, { id: 'security', label: 'Security', icon: '🛡️' }, { id: 'admin', label: 'Admin changes', icon: '⚙️' }, { id: 'system', label: 'System', icon: '🖥️' }
+  { id: 'sms', label: 'SMS', icon: '✉️' }, { id: 'security', label: 'Security', icon: '🛡️' }, { id: 'admin', label: 'Admin changes', icon: '⚙️' }, { id: 'system', label: 'System', icon: '🖥️' }, { id: 'updates', label: 'Updates', icon: '⬆️' }
 ];
 const CAT_IDS = new Set(CATEGORIES.map((c) => c.id));
 

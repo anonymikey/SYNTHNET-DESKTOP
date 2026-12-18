@@ -295,7 +295,7 @@
       $('installedVersion').textContent = `v${d.currentVersion}`;
       $('latestVersion').textContent = d.latest ? `v${d.latest.version}` : 'Unavailable';
       open.classList.toggle('hidden', !d.updateAvailable);
-      if (d.updateAvailable) { state.textContent = 'UPDATE READY'; state.className = 'status-pill is-warn'; message.textContent = `${d.latest.name} is ready. Open the release page to download it. Your local settings and operator data are preserved during the update.`; open.onclick = () => window.open(d.releaseUrl, '_blank', 'noopener,noreferrer'); }
+      if (d.updateAvailable) { state.textContent = 'UPDATE READY'; state.className = 'status-pill is-warn'; message.textContent = `${d.latest.name} is ready. Review the release notes and choose whether to download it; SYNTHNET will not update automatically. Your local settings and operator data are preserved during the update.`; open.onclick = () => window.open(d.releaseUrl, '_blank', 'noopener,noreferrer'); }
       else if (d.unavailable) { state.textContent = 'CHECK LATER'; state.className = 'status-pill is-checking'; message.textContent = d.message; }
       else { state.textContent = 'UP TO DATE'; state.className = 'status-pill is-good'; message.textContent = 'You are running the latest SYNTHNET release. We will keep checking when the dashboard opens.'; }
     } catch (e) { state.textContent = 'CHECK FAILED'; state.className = 'status-pill is-warn'; message.textContent = 'The update service could not be reached. Your dashboard and local data are safe; try again shortly.'; }

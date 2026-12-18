@@ -214,17 +214,27 @@ async function syncManagedAccess() {
 async function checkForUpdates({ force = false } = {}) {
   try {
     const release = await updater.fetchLatestRelease(`${WEBSITE_URL}/api/latest`);
-    if (!updater.shouldNotify(release, app.getVersion(), '')) return false;
-    if (readLastNotifiedVersion() !== release.version) {
-      rememberNotifiedVersion(release.version);
-      require('../src/events').emit({ category: 'system', level: 'info', title: `SYNTHNET v${release.version} is ready`, message: 'Open the Updates & data safety panel or the private release page to install it. Local operator data is preserved.', dedupeKey: 'update-ready:' + release.version, dedupeMs: updater.DEFAULT_INTERVAL_MS, dedupeMode: 'skip' });
+    if (!release?.version) throw new Error('Release metadata unavailable.');
+    if (!updater.shouldPrompt(release, app.getVersion(), readLastNotifiedVersion(), force)) {
+      if (force && release?.version && updater.compareVersions(release.version, app.getVersion()) <= 0) {
+        await dialog.showMessageBox(win || undefined, { type: 'info', title: 'SYNTHNET is up to date', message: `You are running the latest release, v${app.getVersion()}.`, detail: 'SYNTHNET will continue checking for new releases in the background.', buttons: ['OK'], noLink: true });
+      }
+      return false;
+    }
+    const isNewNotification = readLastNotifiedVersion() !== release.version;
+    if (isNewNotification) {
+      require('../src/events').emit({ category: 'updates', level: 'info', title: `SYNTHNET v${release.version} is ready`, message: 'Review the release notes in Updates & data safety and choose whether to download it. The app will not download or install the update automatically.', meta: { releaseVersion: release.version }, dedupeKey: 'update-ready:' + release.version, dedupeMs: updater.DEFAULT_INTERVAL_MS, dedupeMode: 'skip' });
     }
     const title = `SYNTHNET v${release.version} is ready`;
-    const body = 'New features, performance improvements, and fixes are available. Your settings, packages, payment records, and notifications remain in the local SYNTHNET data folder during the update.';
-    const choice = await dialog.showMessageBox(win || undefined, { type: 'info', title: 'SYNTHNET update available', message: title, detail: body, buttons: ['View update', 'Later'], defaultId: 0, cancelId: 1, noLink: true });
+    const body = 'Review the release notes and choose whether to download this version. SYNTHNET will not download or install it automatically. Your settings, packages, payment records, and notifications remain in the local SYNTHNET data folder during the update.';
+    const choice = await dialog.showMessageBox(win || undefined, { type: 'info', title: 'SYNTHNET update available', message: title, detail: body, buttons: ['Review update', 'Later'], defaultId: 0, cancelId: 1, noLink: true });
+    rememberNotifiedVersion(release.version);
     if (choice.response === 0) openReleasePage(release.version);
     return true;
-  } catch { return false; }
+  } catch {
+    if (force) await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Update check unavailable', message: 'SYNTHNET could not check for a newer release.', detail: 'Check your internet connection and try again. Your installed app and local operator data are unchanged.', buttons: ['OK'], noLink: true }).catch(() => {});
+    return false;
+  }
 }
 
 function startUpdateChecker() {

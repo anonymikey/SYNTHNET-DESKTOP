@@ -37,7 +37,11 @@ async function fetchLatestRelease(url, fetchImpl = globalThis.fetch) {
 
 function shouldNotify(release, currentVersion, lastNotifiedVersion) {
   if (!release || !release.version || compareVersions(release.version, currentVersion) <= 0) return false;
-  return release.version !== lastNotifiedVersion;
+  return !lastNotifiedVersion || compareVersions(release.version, lastNotifiedVersion) !== 0;
 }
 
-module.exports = { DEFAULT_INTERVAL_MS, parseVersion, compareVersions, fetchLatestRelease, shouldNotify };
+function shouldPrompt(release, currentVersion, lastNotifiedVersion, force = false) {
+  return shouldNotify(release, currentVersion, force ? '' : lastNotifiedVersion);
+}
+
+module.exports = { DEFAULT_INTERVAL_MS, parseVersion, compareVersions, fetchLatestRelease, shouldNotify, shouldPrompt };
