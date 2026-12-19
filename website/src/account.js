@@ -378,7 +378,7 @@
   }
   $('signInForm').addEventListener('submit', async (event) => {
     event.preventDefault(); const button = $('sendLink'); button.disabled = true; say('Sending your secure sign-in link…');
-    try { const result = await request('/api/operator/auth/request-link', { method: 'POST', body: { email: $('email').value.trim() } }); say(result.message || 'Check your inbox for your secure sign-in link.'); }
+    try { const result = await request('/api/operator/auth/request-link', { method: 'POST', body: { email: $('email').value.trim() } }); say(`${result.message || 'Check your inbox for your secure sign-in link.'} If you do not see it, check your spam or junk folder.`); }
     catch (e) { say(e.message === 'enter_valid_email' ? 'Enter a valid email address.' : e.message === 'account_service_not_configured' ? 'Operator accounts are not configured on this site yet.' : 'We could not send the link. Please try again shortly.', true); }
     finally { button.disabled = false; }
   });
