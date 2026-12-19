@@ -12,13 +12,21 @@
 </head>
 <body>
   <main class="account-shell">
-    <a class="brand" href="/" aria-label="SYNTHNET home"><span class="brand-mark">SN</span><span>SYNTHNET<small>OPERATOR ACCOUNT</small></span></a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="SYNTHNET home"><span class="brand-mark">SN</span><span>SYNTHNET<small>OPERATOR ACCOUNT</small></span></a>
+      <a class="topbar-link" href="/">← Back to SYNTHNET</a>
+    </header>
+
     <section class="account-card" aria-labelledby="page-title">
-      <p class="eyebrow">DESKTOP SERVICES</p>
-      <h1 id="page-title">Your operator<br><em>account.</em></h1>
-      <p class="lede">Sign in to link your desktop and manage SYNTHNET services. This account area is separate from ISP Network.</p>
+      <div class="account-hero">
+        <p class="eyebrow">DESKTOP SERVICES</p>
+        <h1 id="page-title">Your operator<br><em>account.</em></h1>
+        <p class="lede">Sign in to link your desktop and manage SYNTHNET services. This account area is separate from ISP Network.</p>
+      </div>
 
       <section id="signedOut" class="auth-panel">
+        <span class="auth-icon" aria-hidden="true">⌁</span>
+        <h2 class="auth-title">Sign in to your workspace</h2>
         <form id="signInForm">
           <label for="email">Email address</label>
           <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
@@ -28,124 +36,151 @@
       </section>
 
       <section id="signedIn" class="signed-in-panel" hidden>
-        <div class="identity-row"><span class="identity-dot"></span><div><small>SIGNED IN</small><strong id="accountEmail"></strong></div><button id="signOut" class="quiet-button" type="button">Sign out</button></div>
-        <div class="link-device">
-          <p class="eyebrow">LINK A DESKTOP</p>
-          <h2>Approve this device</h2>
-          <p>In SYNTHNET Desktop, choose <strong>Link account</strong>. Enter the 12-character code shown by the app, confirm the device name, then approve it here.</p>
-          <form id="approveForm">
-            <label for="pairingCode">Desktop pairing code</label>
-            <input id="pairingCode" name="pairingCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="14" placeholder="ABCD EFGH JKLM" required>
-            <button id="approveDevice" type="submit">Approve desktop</button>
-          </form>
+        <div class="operator-bar">
+          <div class="identity-row"><span class="identity-dot"></span><div><small>OPERATOR · SIGNED IN</small><strong id="accountEmail"></strong></div><button id="signOut" class="quiet-button" type="button">Sign out</button></div>
         </div>
-        <div class="installations">
-          <p class="eyebrow">ACCOUNT SECURITY</p>
-          <h2>Connected desktops</h2>
-          <p class="installation-hint">You can revoke a desktop here if it is lost or no longer trusted.</p>
-          <div id="installationList" class="installation-list" aria-live="polite"><p class="empty-state">Loading your connected desktops…</p></div>
+
+        <div class="operator-layout">
+          <aside class="operator-side">
+            <p class="eyebrow">WORKSPACE</p>
+            <nav class="operator-nav" aria-label="Operator workspace sections">
+              <a href="#linkDevice"><b>01</b><span>Link a desktop<small>Approve a new device</small></span></a>
+              <a href="#desktops"><b>02</b><span>Connected desktops<small>Review trusted devices</small></span></a>
+              <a href="#billing"><b>03</b><span>Courtney Tech access<small>Plan and payment method</small></span></a>
+              <a href="#payout"><b>04</b><span>Payout account<small>Where customer payments land</small></span></a>
+            </nav>
+            <div class="side-card">
+              <small>SUPPORT</small>
+              <p>Questions about linking or billing? Contact <a href="mailto:anonymiketech@gmail.com">anonymiketech@gmail.com</a>.</p>
+            </div>
+          </aside>
+
+          <div class="operator-main">
+            <section id="linkDevice" class="operator-card link-device">
+              <p class="eyebrow"><span class="card-index">01</span>LINK A DESKTOP</p>
+              <h2>Approve this device</h2>
+              <p>In SYNTHNET Desktop, choose <strong>Link account</strong>. Enter the 12-character code shown by the app, confirm the device name, then approve it here.</p>
+              <form id="approveForm">
+                <label for="pairingCode">Desktop pairing code</label>
+                <input id="pairingCode" name="pairingCode" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="14" placeholder="ABCD EFGH JKLM" required>
+                <button id="approveDevice" type="submit">Approve desktop</button>
+              </form>
+            </section>
+
+            <section id="desktops" class="operator-card installations">
+              <p class="eyebrow"><span class="card-index">02</span>ACCOUNT SECURITY</p>
+              <h2>Connected desktops</h2>
+              <p class="installation-hint">You can revoke a desktop here if it is lost or no longer trusted.</p>
+              <div id="installationList" class="installation-list" aria-live="polite"><p class="empty-state">Loading your connected desktops…</p></div>
+            </section>
+
+            <section id="billing" class="operator-card subscription-panel" aria-labelledby="subscriptionTitle">
+              <p class="eyebrow"><span class="card-index">03</span>MANAGED SERVICE</p>
+              <h2 id="subscriptionTitle">Courtney Tech access</h2>
+              <p class="subscription-copy">This subscription pays SYNTHNET for Courtney Tech access in SYNTHNET Desktop. Operator fees are collected into SYNTHNET’s own merchant account; they do not use your hotspot payout account. Your hotspot customers’ package payments remain a separate flow routed to your approved Courtney destination.</p>
+              <div id="subscriptionStatus" class="subscription-status" aria-live="polite">Checking subscription…</div>
+              <fieldset class="payment-methods" aria-label="Operator billing payment method">
+                <legend>Payment method</legend>
+                <label class="payment-method" for="billingProviderCourtney">
+                  <input id="billingProviderCourtney" name="operatorBillingProvider" type="radio" value="courtneytech" checked>
+                  <span><strong>CourtneyTech M-Pesa</strong><small>Currently offered when SYNTHNET billing is configured.</small></span>
+                </label>
+                <label class="payment-method is-unavailable" for="billingProviderPaystack">
+                  <input id="billingProviderPaystack" name="operatorBillingProvider" type="radio" value="paystack" disabled>
+                  <span><strong>Paystack</strong><small id="paystackBillingHint">Checking availability…</small></span>
+                </label>
+              </fieldset>
+              <div id="courtneyPhoneGroup" class="billing-phone-group">
+                <label for="courtneyBillingPhone">Your M-Pesa phone number</label>
+                <input id="courtneyBillingPhone" name="courtneyBillingPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="07XX XXX XXX" required>
+                <p class="fine-print">CourtneyTech will send the payment prompt to this number. The operator fee is paid to SYNTHNET, not to your hotspot payout destination.</p>
+              </div>
+              <div id="courtneyCheckoutStatus" class="subscription-status" aria-live="polite" hidden></div>
+              <button id="courtneyCheckStatus" class="quiet-button billing-check-button" type="button" hidden>Check payment status</button>
+              <div class="plan-options">
+                <button class="plan-button" data-interval="monthly" type="button"><strong>KSh 400</strong><span>per month</span><small>Pay with the selected method</small></button>
+                <button class="plan-button" data-interval="yearly" type="button"><strong>KSh 3,000</strong><span>per year</span><small>Pay with the selected method</small></button>
+              </div>
+              <p class="subscription-footnote">SMS usage is separate and is not included. CourtneyTech billing is a prepaid access period; renewal is manual. <span id="paystackBillingSummary" aria-live="polite">Checking available payment methods…</span></p>
+            </section>
+
+            <section class="operator-card payout-panel" aria-labelledby="payoutTitle">
+              <p class="eyebrow"><span class="card-index">04</span>HOTSPOT CUSTOMER PAYMENTS</p>
+              <h2 id="payoutTitle">Your payout account</h2>
+              <p class="payout-copy">After Courtney access is active, submit the Till, Paybill, or bank destination where your hotspot customers’ payments should land. SYNTHNET’s service fees are billed separately to SYNTHNET through the selected operator-billing method. An authorized SYNTHNET administrator will manually enter the details in Courtney Tech; this setup does not send them to Courtney through an API. Details are encrypted while awaiting review. Check this account page for status; no email notification is sent.</p>
+              <p class="payout-copy">Read the <a href="/policy">privacy policy</a> for details on access, sharing, retention, and your data rights.</p>
+              <div id="payoutStatus" class="payout-status" aria-live="polite">Checking payout setup…</div>
+              <form id="payoutForm" class="payout-form" data-notice-version="payout-setup-v1" hidden>
+                <label for="payoutAccountType">Destination type</label>
+                <select id="payoutAccountType" name="accountType" required>
+                  <option value="">Choose an account type</option>
+                  <option value="till">M-Pesa Till</option>
+                  <option value="paybill">M-Pesa Paybill</option>
+                  <option value="bank_paybill">Bank account</option>
+                </select>
+                <div id="payoutTillFields" class="payout-fields" hidden>
+                  <label for="payoutTillBusiness">Business or store name</label>
+                  <input id="payoutTillBusiness" name="businessName" maxlength="100" autocomplete="organization">
+                  <label for="payoutTillNumber">Till number</label>
+                  <input id="payoutTillNumber" name="tillNumber" inputmode="numeric" maxlength="20" autocomplete="off">
+                </div>
+                <div id="payoutPaybillFields" class="payout-fields" hidden>
+                  <label for="payoutPaybillBusiness">Business or store name</label>
+                  <input id="payoutPaybillBusiness" name="businessName" maxlength="100" autocomplete="organization">
+                  <label for="payoutPaybillNumber">Paybill number</label>
+                  <input id="payoutPaybillNumber" name="paybillNumber" inputmode="numeric" maxlength="20" autocomplete="off">
+                </div>
+                <div id="payoutBankFields" class="payout-fields" hidden>
+                  <label for="payoutBankName">Bank name</label>
+                  <input id="payoutBankName" name="bankName" maxlength="80" autocomplete="organization">
+                  <label for="payoutAccountName">Account holder name</label>
+                  <input id="payoutAccountName" name="accountName" maxlength="100" autocomplete="name">
+                  <label for="payoutBankNumber">Bank account number</label>
+                  <input id="payoutBankNumber" name="bankAccountNumber" inputmode="text" maxlength="40" autocomplete="off">
+                </div>
+                <label class="payout-consent"><input id="payoutConsent" type="checkbox" required><span>I authorize SYNTHNET to use these details to set up my payout destination with Courtney Tech. I understand Courtney Tech receives the details for this setup.</span></label>
+                <button id="submitPayoutRequest" type="submit">Submit payout details securely</button>
+                <p class="fine-print">Do not submit passwords, API keys, PINs, or identity documents here. Only the account details requested above are needed for setup.</p>
+              </form>
+            </section>
+
+            <section id="payoutAdminPanel" class="operator-card operator-card--owner payout-admin-panel" aria-labelledby="payoutAdminTitle" hidden>
+              <p class="eyebrow"><span class="card-index">OWNER</span>OWNER REVIEW</p>
+              <h2 id="payoutAdminTitle">Payout setup requests</h2>
+              <div id="payoutAdminQueue" class="payout-admin-queue" aria-live="polite"></div>
+            </section>
+
+            <section id="emailTemplatesPanel" class="operator-card operator-card--owner email-templates-panel" aria-labelledby="emailTemplatesTitle" hidden>
+              <p class="eyebrow"><span class="card-index">OWNER</span>OWNER TOOLS</p>
+              <h2 id="emailTemplatesTitle">Sign-in email templates</h2>
+              <p class="payout-copy">Edit the subject line and HTML, check the live preview, then paste each part into Supabase under <strong>Authentication → Email Templates</strong>. Save the subject in <strong>Subject</strong> and the HTML in the message body of the matching template. Edits are saved in this browser only.</p>
+              <p class="payout-copy"><strong>Before you send:</strong> in Supabase → Authentication → URL Configuration, set <strong>Site URL</strong> to <code>https://synthnetdesktop.anonymiketech.space</code> and add <code>https://synthnetdesktop.anonymiketech.space/account</code> under <strong>Redirect URLs</strong>. If Site URL is still localhost, sign-in links in the email open localhost.</p>
+              <div class="template-toolbar">
+                <label for="emailTemplateSelect">Template</label>
+                <select id="emailTemplateSelect"></select>
+              </div>
+              <div class="template-editor">
+                <label for="emailTemplateSubject">Subject line</label>
+                <input id="emailTemplateSubject" type="text" maxlength="200" autocomplete="off">
+                <label for="emailTemplateHtml">HTML code</label>
+                <textarea id="emailTemplateHtml" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="emailTemplateHint"></textarea>
+                <p id="emailTemplateHint" class="fine-print">Keep Supabase variables such as <code>{{ .ConfirmationURL }}</code> and <code>{{ .Email }}</code> as they are. The preview replaces them with sample values.</p>
+                <div class="template-actions">
+                  <button id="copyTemplateSubject" class="quiet-button" type="button">Copy subject</button>
+                  <button id="copyTemplateHtml" class="quiet-button" type="button">Copy HTML</button>
+                  <button id="resetEmailTemplate" class="quiet-button" type="button">Reset to default</button>
+                </div>
+                <p id="emailTemplateStatus" class="template-status" role="status" aria-live="polite"></p>
+              </div>
+              <p class="eyebrow preview-eyebrow">LIVE PREVIEW</p>
+              <div class="template-preview-frame">
+                <iframe id="emailTemplatePreview" title="Email template preview" sandbox=""></iframe>
+              </div>
+            </section>
+
+            <div class="coming-next"><strong>Separate SMS billing is not enabled yet.</strong><span>Your SMS balance and usage will appear here after retail rates and the official BlessedTexts API contract are confirmed.</span></div>
+          </div>
         </div>
-        <section class="subscription-panel" aria-labelledby="subscriptionTitle">
-          <p class="eyebrow">MANAGED SERVICE</p>
-          <h2 id="subscriptionTitle">Courtney Tech access</h2>
-          <p class="subscription-copy">This subscription pays SYNTHNET for Courtney Tech access in SYNTHNET Desktop. Operator fees are collected into SYNTHNET’s own merchant account; they do not use your hotspot payout account. Your hotspot customers’ package payments remain a separate flow routed to your approved Courtney destination.</p>
-          <div id="subscriptionStatus" class="subscription-status" aria-live="polite">Checking subscription…</div>
-          <fieldset class="payment-methods" aria-label="Operator billing payment method">
-            <legend>Payment method</legend>
-            <label class="payment-method" for="billingProviderCourtney">
-              <input id="billingProviderCourtney" name="operatorBillingProvider" type="radio" value="courtneytech" checked>
-              <span><strong>CourtneyTech M-Pesa</strong><small>Currently offered when SYNTHNET billing is configured.</small></span>
-            </label>
-            <label class="payment-method is-unavailable" for="billingProviderPaystack">
-              <input id="billingProviderPaystack" name="operatorBillingProvider" type="radio" value="paystack" disabled>
-              <span><strong>Paystack</strong><small id="paystackBillingHint">Checking availability…</small></span>
-            </label>
-          </fieldset>
-          <div id="courtneyPhoneGroup" class="billing-phone-group">
-            <label for="courtneyBillingPhone">Your M-Pesa phone number</label>
-            <input id="courtneyBillingPhone" name="courtneyBillingPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="07XX XXX XXX" required>
-            <p class="fine-print">CourtneyTech will send the payment prompt to this number. The operator fee is paid to SYNTHNET, not to your hotspot payout destination.</p>
-          </div>
-          <div id="courtneyCheckoutStatus" class="subscription-status" aria-live="polite" hidden></div>
-          <button id="courtneyCheckStatus" class="quiet-button billing-check-button" type="button" hidden>Check payment status</button>
-          <div class="plan-options">
-            <button class="plan-button" data-interval="monthly" type="button"><strong>KSh 400</strong><span>per month</span><small>Pay with the selected method</small></button>
-            <button class="plan-button" data-interval="yearly" type="button"><strong>KSh 3,000</strong><span>per year</span><small>Pay with the selected method</small></button>
-          </div>
-          <p class="subscription-footnote">SMS usage is separate and is not included. CourtneyTech billing is a prepaid access period; renewal is manual. <span id="paystackBillingSummary" aria-live="polite">Checking available payment methods…</span></p>
-        </section>
-        <section class="payout-panel" aria-labelledby="payoutTitle">
-          <p class="eyebrow">HOTSPOT CUSTOMER PAYMENTS</p>
-          <h2 id="payoutTitle">Your payout account</h2>
-          <p class="payout-copy">After Courtney access is active, submit the Till, Paybill, or bank destination where your hotspot customers’ payments should land. SYNTHNET’s service fees are billed separately to SYNTHNET through the selected operator-billing method. An authorized SYNTHNET administrator will manually enter the details in Courtney Tech; this setup does not send them to Courtney through an API. Details are encrypted while awaiting review. Check this account page for status; no email notification is sent.</p>
-          <p class="payout-copy">Read the <a href="/policy">privacy policy</a> for details on access, sharing, retention, and your data rights.</p>
-          <div id="payoutStatus" class="payout-status" aria-live="polite">Checking payout setup…</div>
-          <form id="payoutForm" class="payout-form" data-notice-version="payout-setup-v1" hidden>
-            <label for="payoutAccountType">Destination type</label>
-            <select id="payoutAccountType" name="accountType" required>
-              <option value="">Choose an account type</option>
-              <option value="till">M-Pesa Till</option>
-              <option value="paybill">M-Pesa Paybill</option>
-              <option value="bank_paybill">Bank account</option>
-            </select>
-            <div id="payoutTillFields" class="payout-fields" hidden>
-              <label for="payoutTillBusiness">Business or store name</label>
-              <input id="payoutTillBusiness" name="businessName" maxlength="100" autocomplete="organization">
-              <label for="payoutTillNumber">Till number</label>
-              <input id="payoutTillNumber" name="tillNumber" inputmode="numeric" maxlength="20" autocomplete="off">
-            </div>
-            <div id="payoutPaybillFields" class="payout-fields" hidden>
-              <label for="payoutPaybillBusiness">Business or store name</label>
-              <input id="payoutPaybillBusiness" name="businessName" maxlength="100" autocomplete="organization">
-              <label for="payoutPaybillNumber">Paybill number</label>
-              <input id="payoutPaybillNumber" name="paybillNumber" inputmode="numeric" maxlength="20" autocomplete="off">
-            </div>
-            <div id="payoutBankFields" class="payout-fields" hidden>
-              <label for="payoutBankName">Bank name</label>
-              <input id="payoutBankName" name="bankName" maxlength="80" autocomplete="organization">
-              <label for="payoutAccountName">Account holder name</label>
-              <input id="payoutAccountName" name="accountName" maxlength="100" autocomplete="name">
-              <label for="payoutBankNumber">Bank account number</label>
-              <input id="payoutBankNumber" name="bankAccountNumber" inputmode="text" maxlength="40" autocomplete="off">
-            </div>
-            <label class="payout-consent"><input id="payoutConsent" type="checkbox" required><span>I authorize SYNTHNET to use these details to set up my payout destination with Courtney Tech. I understand Courtney Tech receives the details for this setup.</span></label>
-            <button id="submitPayoutRequest" type="submit">Submit payout details securely</button>
-            <p class="fine-print">Do not submit passwords, API keys, PINs, or identity documents here. Only the account details requested above are needed for setup.</p>
-          </form>
-        </section>
-        <section id="payoutAdminPanel" class="payout-admin-panel" aria-labelledby="payoutAdminTitle" hidden>
-          <p class="eyebrow">OWNER REVIEW</p>
-          <h2 id="payoutAdminTitle">Payout setup requests</h2>
-          <div id="payoutAdminQueue" class="payout-admin-queue" aria-live="polite"></div>
-        </section>
-        <section id="emailTemplatesPanel" class="email-templates-panel" aria-labelledby="emailTemplatesTitle" hidden>
-          <p class="eyebrow">OWNER TOOLS</p>
-          <h2 id="emailTemplatesTitle">Sign-in email templates</h2>
-          <p class="payout-copy">Edit the subject line and HTML, check the live preview, then paste each part into Supabase under <strong>Authentication → Email Templates</strong>. Save the subject in <strong>Subject</strong> and the HTML in the message body of the matching template. Edits are saved in this browser only.</p>
-          <p class="payout-copy"><strong>Before you send:</strong> in Supabase → Authentication → URL Configuration, set <strong>Site URL</strong> to <code>https://synthnetdesktop.anonymiketech.space</code> and add <code>https://synthnetdesktop.anonymiketech.space/account</code> under <strong>Redirect URLs</strong>. If Site URL is still localhost, sign-in links in the email open localhost.</p>
-          <div class="template-toolbar">
-            <label for="emailTemplateSelect">Template</label>
-            <select id="emailTemplateSelect"></select>
-          </div>
-          <div class="template-editor">
-            <label for="emailTemplateSubject">Subject line</label>
-            <input id="emailTemplateSubject" type="text" maxlength="200" autocomplete="off">
-            <label for="emailTemplateHtml">HTML code</label>
-            <textarea id="emailTemplateHtml" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-describedby="emailTemplateHint"></textarea>
-            <p id="emailTemplateHint" class="fine-print">Keep Supabase variables such as <code>{{ .ConfirmationURL }}</code> and <code>{{ .Email }}</code> as they are. The preview replaces them with sample values.</p>
-            <div class="template-actions">
-              <button id="copyTemplateSubject" class="quiet-button" type="button">Copy subject</button>
-              <button id="copyTemplateHtml" class="quiet-button" type="button">Copy HTML</button>
-              <button id="resetEmailTemplate" class="quiet-button" type="button">Reset to default</button>
-            </div>
-            <p id="emailTemplateStatus" class="template-status" role="status" aria-live="polite"></p>
-          </div>
-          <p class="eyebrow preview-eyebrow">LIVE PREVIEW</p>
-          <div class="template-preview-frame">
-            <iframe id="emailTemplatePreview" title="Email template preview" sandbox=""></iframe>
-          </div>
-        </section>
-        <div class="coming-next"><strong>Separate SMS billing is not enabled yet.</strong><span>Your SMS balance and usage will appear here after retail rates and the official BlessedTexts API contract are confirmed.</span></div>
       </section>
 
       <p id="accountMessage" class="message" role="status" aria-live="polite"></p>
