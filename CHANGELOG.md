@@ -4,6 +4,11 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ## [Unreleased]
 
+<!-- Add plain-language notes under Unreleased. -->
+
+## [0.0.7] - 2026-12-24
+
+
 ### Added
 
 **Dashboard controls and Operator account card.** File, View, Account and Help now live inside the dashboard under **Desktop controls**, so operators do not need to hunt for the top-left menu bar. The **Operator account** card shows the desktop link status and gives clear actions: link this desktop, cancel a pending link, refresh managed access status, open the operator account page, and unlink this desktop. On Windows, the old menu bar is still available: press **Alt** to show it. In a normal browser, desktop-only buttons stay off and a clear note explains that they work in the desktop app. These controls use a small, fixed bridge in the desktop app, so they start working only after the operator installs v0.0.7. The dashboard layout and tour text can still arrive through automatic UI updates.
