@@ -2,8 +2,8 @@
   "format": 1,
   "files": {
     "admin/admin.js": {
-      "sha256": "f821babad753a887ecc1aacbad83f23d236c27da56ffbab22e83da38568934c5",
-      "bytes": 39934
+      "sha256": "cd9c73eb83aae06fd57bfb2f4211a341e67a9befdb1785aa4f790ffaff96d6b5",
+      "bytes": 39952
     },
     "admin/dashboard-redesign.css": {
       "sha256": "5a7961279d3aabcf019ef5aef57838b6f8b0389bae26531a0cae30ce5b994abb",
@@ -13,13 +13,17 @@
       "sha256": "fae1b945502b691f3e73064851b0bd5a378885aa40df16d039aa5e5859c6be60",
       "bytes": 1521
     },
+    "admin/festive.js": {
+      "sha256": "55e0ab2421d7336ac592e3a23c5dc8b06a915714518e596e5cae67ab6439f167",
+      "bytes": 23162
+    },
     "admin/greeting.js": {
       "sha256": "fa77ce7c56411bc59d3e9f1d17bc5b6f4e5ffd5e73cb4670ff4e74cad61e7985",
       "bytes": 5063
     },
     "admin/index.html": {
-      "sha256": "459a902f9f8e97a617bcd0e0843788bec55c3a93efce35f29678226bfd2427b0",
-      "bytes": 79889
+      "sha256": "9b04cab387734bf39a7ee575b6ae79640944dd9324999f334e5ea1cd87fe33c8",
+      "bytes": 79933
     },
     "admin/insights.js": {
       "sha256": "f556a78bda769741babbbc3b68e5f2c3925fda3ebf9b83923e625788982ec2b8",

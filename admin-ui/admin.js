@@ -1,7 +1,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  (() => { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { sessionStorage.setItem('synthnetAdmin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } })();
+  (() => { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { sessionStorage.setItem('synthnetAdmin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
   let token = sessionStorage.getItem('synthnetAdmin') || '';
   let timers = [];
 

@@ -16,7 +16,7 @@ const MANIFEST_FORMAT = 1;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const SHA256 = /^[a-f0-9]{64}$/;
 const ALLOWED = {
-  admin: ['index.html', 'admin.js', 'greeting.js', 'insights.js', 'sms.js', 'sound.js', 'tv.js', 'notifications.js', 'dashboard-redesign.css', 'dashboard-shell.js'],
+  admin: ['index.html', 'admin.js', 'greeting.js', 'insights.js', 'sms.js', 'sound.js', 'tv.js', 'notifications.js', 'dashboard-redesign.css', 'dashboard-shell.js', 'festive.js'],
   portal: ['index.html', 'portal.js', 'greeting.js', 'paypopup.js', 'connectsound.js']
 };
 const ALLOWED_PATHS = new Set(Object.entries(ALLOWED).flatMap(([kind, names]) => names.map((name) => `${kind}/${name}`)));
