@@ -169,8 +169,6 @@ button:disabled{opacity:.55;cursor:wait;transform:none}
 .message{min-height:20px;margin:17px 0 0;color:#a2dfe0;font-size:12px;line-height:1.5}
 .message:not(:empty){padding:12px 14px;border:1px solid rgba(85,212,223,.24);border-radius:10px;background:rgba(71,199,205,.07)}
 .message.is-error{color:#ffb0a8;border-color:rgba(255,181,168,.28);background:rgba(140,70,60,.09)}
-.back-link{display:inline-block;margin-top:12px;color:#9db8bf;font-size:12px;text-decoration:none}
-.back-link:hover{color:#7ce0e3}
 footer{display:flex;justify-content:space-between;gap:12px;margin-top:22px;color:#627780;font-size:10px}
 footer span{white-space:nowrap}
 [hidden]{display:none!important}
