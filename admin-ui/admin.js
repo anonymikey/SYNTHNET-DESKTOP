@@ -231,7 +231,7 @@
     document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
     const target = document.querySelector(step.target);
     if (target) { target.classList.add('tour-target'); alignTourTarget(target); }
-    $('tourStep').textContent = `SYNTHNET v0.0.6 TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
+    $('tourStep').textContent = `SYNTHNET v0.0.7 TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
     $('tourTitle').textContent = step.title; $('tourText').textContent = step.text;
     renderTourDots();
     $('tourBack').disabled = tourIndex === 0; $('tourBack').classList.toggle('opacity-40', tourIndex === 0);

@@ -19,7 +19,7 @@ The desktop privacy policy, operator terms, and FAQs are available in the dashbo
 Operator accounts for SYNTHNET Desktop are managed at [synthnetdesktop.anonymiketech.space/account](https://synthnetdesktop.anonymiketech.space/account). This account area is separate from the ISP Network page at `/isp`.
 
 1. Ask the operator to open the account page, enter their own email address, and request a secure sign-in link. They should open the one-time link from their own inbox and never forward or share it.
-2. In SYNTHNET Desktop, choose **Link account**. The app displays a 12-character pairing code.
+2. In SYNTHNET Desktop, open the **Operator account** card in the dashboard and choose **Link this desktop…** (or press Alt and use Account → Link this desktop…). The app displays a 12-character pairing code.
 3. While signed in on the account page, enter that code, confirm the desktop name, and approve the device. Return to Desktop to finish linking.
 4. The operator can view or revoke linked desktops from the account page. Revoke access if a computer is lost or no longer trusted.
 5. Courtney Tech access is KSh 400 per month or KSh 3,000 per year. The operator should use only the payment method shown as available and should not start another payment while an earlier one is pending. These operator fees go to SYNTHNET. Hotspot-customer payments remain a separate flow and settle to the operator's approved Courtney destination. SMS is not included in the subscription; separate managed SMS billing is not enabled yet.
@@ -31,7 +31,7 @@ The app requires Windows Administrator rights for network-level hotspot and inte
 
 ## Automatic UI updates
 
-The dashboard and guest portal UI files (HTML, CSS, JS) are published on the SYNTHNET website at `/desktop-ui/` with a SHA-256 manifest. Installed app v0.0.6 checks the manifest at startup and every 15 minutes, downloads changed files over HTTPS, verifies them, and serves the verified copy on the next page load or refresh. The app version stays the same and local data is not changed. If a download fails, the app keeps the previous verified UI or the bundled files. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off.
+The dashboard and guest portal UI files (HTML, CSS, JS) are published on the SYNTHNET website at `/desktop-ui/` with a SHA-256 manifest. Installed apps (v0.0.6 and later) check the manifest at startup and every 15 minutes, download changed files over HTTPS, verify them, and serve the verified copy on the next page load or refresh. The app version stays the same and local data is not changed. If a download fails, the app keeps the previous verified UI or the bundled files. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off.
 
 To publish a simple UI update without a new installer: edit `admin-ui/*` or the portal UI files in `public/*`, run `npm run sync:desktop-ui` to refresh `website/src/desktop-ui` and its manifest, then push so Vercel deploys the site. Tests fail if the website copy is out of date. Electron main code, server logic, and other files still need a normal release.
 

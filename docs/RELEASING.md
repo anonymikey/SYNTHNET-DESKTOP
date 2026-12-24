@@ -38,7 +38,7 @@ Use `--dry-run` to inspect a release without changing files. Use `npm run releas
 
 ## Simple UI-only updates without a new version
 
-Small changes to the dashboard (`admin-ui/*`) or the guest portal UI (`public/index.html`, `portal.js`, `greeting.js`, `paypopup.js`, `connectsound.js`) do not need a new app version or installer. Run `npm run sync:desktop-ui`, then commit and push. Vercel publishes the files at `/desktop-ui/` with a SHA-256 manifest. Installed v0.0.6 apps check the manifest at startup and every 15 minutes and apply verified changes on the next page load or refresh. Tests fail when `website/src/desktop-ui` is out of date. This cannot change Electron main code, server logic, or any other app file; those still need a normal release.
+Small changes to the dashboard (`admin-ui/*`) or the guest portal UI (`public/index.html`, `portal.js`, `greeting.js`, `paypopup.js`, `connectsound.js`) do not need a new app version or installer. Run `npm run sync:desktop-ui`, then commit and push. Vercel publishes the files at `/desktop-ui/` with a SHA-256 manifest. Installed apps (v0.0.6 and later) check the manifest at startup and every 15 minutes and apply verified changes on the next page load or refresh. Tests fail when `website/src/desktop-ui` is out of date. This cannot change Electron main code, server logic, or any other app file; those still need a normal release.
 
 ## Previewing the website
 

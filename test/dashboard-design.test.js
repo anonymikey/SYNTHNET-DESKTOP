@@ -98,4 +98,5 @@ test('v3 tour targets exist, highlights operator account and desktop controls, a
   assert.match(script, /Recover from Windows hotspot delays/);
   assert.match(script, /ArrowRight/);
   assert.match(script, /ArrowLeft/);
+  assert.match(script, /SYNTHNET v0\.0\.7 TOUR/);
 });

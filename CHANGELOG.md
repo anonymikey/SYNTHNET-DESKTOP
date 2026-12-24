@@ -4,17 +4,35 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ## [Unreleased]
 
-<!-- Add plain-language notes under Unreleased. -->
-
 ### Added
 
-**Dashboard controls and operator account card.** File, View, Account and Help are now inside the dashboard under Desktop controls, and an Operator account card shows link status with link, refresh, manage, cancel and unlink actions. On Windows, the native menu bar stays available behind Alt. A normal browser shows a clear note and keeps desktop-only buttons off. The dashboard uses a small fixed bridge to the desktop app, so the buttons need the next desktop app build; the layout and tour arrive through automatic UI updates.
+**Dashboard controls and Operator account card.** File, View, Account and Help now live inside the dashboard under **Desktop controls**, so operators do not need to hunt for the top-left menu bar. The **Operator account** card shows the desktop link status and gives clear actions: link this desktop, cancel a pending link, refresh managed access status, open the operator account page, and unlink this desktop. On Windows, the old menu bar is still available: press **Alt** to show it. In a normal browser, desktop-only buttons stay off and a clear note explains that they work in the desktop app. These controls use a small, fixed bridge in the desktop app, so they start working only after the operator installs v0.0.7. The dashboard layout and tour text can still arrive through automatic UI updates.
 
-**Rebuilt operator tour (v3).** The first-run tour starts once for each operator with a spotlight frame, progress dots, smooth scrolling, and keyboard control (arrow keys, Enter and Esc). Steps now point to the operator account card and the new dashboard controls.
+**Operator account on the website (`/account`).** Operators now have one clear account page for desktop services: sign in with a one-time email link (no password), approve a desktop with the 12-character pairing code from the app, review or revoke connected desktops, check Courtney Tech access (KSh 400 per month or KSh 3,000 per year where offered; renewal is manual), and submit a payout destination after Courtney access is active. Payout details are encrypted while waiting for owner review, are entered manually in Courtney Tech, and show status on the account page. Operator fees are separate from hotspot customer payments, and SMS billing is not included. These website changes apply as soon as the website deploys; they do not need an app installer.
 
-**Seasonal operator greeting popup.** When an operator opens the desktop app during the festive season, the dashboard shows animated greetings in order: Christmas (15-25 December) with a tree, lights, and snow; Boxing Day (26 December) with gifts and confetti; a New Year countdown (27-31 December) with a live day/hour/minute/second countdown to the new year; then New Year (1-21 January, three weeks) with fireworks, stars, and the new year number. A greeting appears once per day, only after the dashboard unlocks, and waits for the operator tour to finish. It is a UI file, so it arrives through the existing automatic UI updates.
+**Operator sign-in email tools.** Sign-in emails use a branded SYNTHNET design with the hosted logo, gradient bands, and subtle animation where the mail app supports it. The account page shows an owner-only **Sign-in email templates** panel to addresses in `OPERATOR_ADMIN_EMAILS`: choose each Supabase Auth email, edit the subject and HTML, see a live preview, and copy both into the Supabase dashboard. Edits stay in that browser only. The sign-in page now reminds operators to check their spam or junk folder, and sign-in links always use the production HTTPS address even if `SITE_URL` is set to localhost or a non-HTTPS value. Delivery can use custom SMTP (for example Resend) in Supabase with no app change needed.
 
-**Automatic dashboard and portal UI updates.** Existing v0.0.6 installs check the SYNTHNET website for UI-only changes at startup and every 15 minutes. The app downloads changed dashboard or portal files over HTTPS, checks each file against the published SHA-256 manifest, and uses the verified copy on the next page load or refresh. The installed version stays v0.0.6, the installer is not replaced, and local operator data is not touched. If a download fails, the app keeps the previous verified UI or the bundled files. Changes to Electron main code, server logic, or other app files still need a normal release.
+**Rebuilt operator tour (v3).** The first-run tour starts once for each operator with a spotlight frame, progress dots, smooth scrolling, and keyboard control (arrow keys, Enter and Esc). Steps now point to the Operator account card and Desktop controls first, then cover payments, SMS, festive messages, portal style, updates, hotspot recovery, policy and the notification bell. **Replay tour** stays in the dashboard header. The new tour key makes every operator see the rebuilt tour once after this update.
+
+**Seasonal operator greeting popup.** The dashboard shows animated greetings in date order: Christmas (15-25 December) with a tree, lights, and snow; Boxing Day (26 December) with gifts and confetti; a live New Year countdown (27-31 December) with days, hours, minutes, and seconds; then New Year (1-21 January, three weeks) with fireworks, stars, and the new year number. A greeting appears once per day, only after the dashboard unlocks, and waits for the operator tour to finish. This is a UI file and already arrives through automatic UI updates.
+
+**Automatic dashboard and portal UI updates.** Installed v0.0.6 and newer apps check the SYNTHNET website for UI-only changes at startup and every 15 minutes. The app downloads changed dashboard or portal files over HTTPS, checks each file against the published SHA-256 manifest, and serves the verified copy on the next page load or refresh. The installed version stays the same, the installer is not replaced, and local operator data is not touched. If a download fails, the app keeps the previous verified UI or the bundled files. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off. Dashboard layout, tour text, and festive popups can arrive this way; Electron main code and server changes need an installer.
+
+**Website details around releases and accounts.** The homepage announces the latest release in a modal, shows release artwork, explains which older releases are archived, links to the newest stable release, and shows platform icons. The navigation has an **Operator account** link with a NEW badge that hides after three link interactions. Billing options on the account page reflect which payment methods are currently enabled. Without an app update, these website changes are already live after deploy.
+
+### Changed
+
+**Account page experience.** The `/account` page is restyled as an operator workspace console with clear sections for linking a desktop, connected desktops, Courtney Tech access, and payout setup. The repeated "Back to SYNTHNET" link at the bottom is removed; the top link and brand link remain. Sign-in guidance tells operators to check spam or junk if the email does not arrive.
+
+**Recovery and local data during this upgrade.** Installing v0.0.7 over an older version still keeps settings, packages, vouchers, payment records, notifications, and operator data in `%APPDATA%\SYNTHNET\data`. Before a newer version starts, SYNTHNET attempts an encrypted local recovery snapshot and stops before services start if that snapshot fails. The dashboard and the Alt menu both keep the manual backup and restore controls.
+
+### Fixed
+
+**Sign-in link address.** The sign-in link helper now falls back to `https://synthnetdesktop.anonymiketech.space/account` when `SITE_URL` is localhost or not HTTPS, so links from email do not open a local address.
+
+### Upgrade notes
+
+**Install v0.0.7 to turn on the dashboard controls.** The bridge for File, View, Account and Help buttons and the Operator account card is part of the desktop app, so these buttons work only after installing this build. The festive popups, the rebuilt v3 tour, the dashboard layout, and all website account changes do not wait for the installer: existing v0.0.6 installs receive the UI changes through automatic UI updates, and the website changes apply after deploy.
 
 ## [0.0.6] - 2026-12-18
 
