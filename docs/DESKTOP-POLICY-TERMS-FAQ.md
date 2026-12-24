@@ -27,7 +27,7 @@ When an operator uses their own payment or SMS provider account, the relevant tr
 
 ### Recovery backups
 
-Before starting a newer app version, SYNTHNET attempts to create an encrypted local recovery snapshot. Operators can also create one from the File menu. Restore replaces the current local data after confirmation and restart; SYNTHNET creates a separate pre-restore snapshot first.
+Before starting a newer app version, SYNTHNET attempts to create an encrypted local recovery snapshot. Operators can also create one from **Desktop controls → File** inside the dashboard (or press Alt on Windows to show the old menu bar and use File). Restore replaces the current local data after confirmation and restart; SYNTHNET creates a separate pre-restore snapshot first.
 
 Snapshots are encrypted and protected with Windows secure storage (DPAPI). They are intended for the same Windows user profile that created them. They are not cloud backups and are not portable to another PC or Windows profile. Normal settings edits do not automatically create a snapshot. Keep Windows secure and maintain any separate backup required for your business.
 
@@ -81,7 +81,7 @@ The installer does not include the local data folder. Before a newer app version
 
 ### How do I make or restore a backup?
 
-Use **File → Create encrypted recovery backup now** to make one. Choose **File → Restore from recovery backup…** to inspect and select a snapshot. Restore requires confirmation and restart, replaces the current data, and first creates a pre-restore snapshot. Use the same Windows profile that created the backup.
+Open **Desktop controls → File** in the dashboard and choose **Create encrypted recovery backup now** to make one. Choose **Restore from recovery backup…** to inspect and select a snapshot. On Windows, you can also press **Alt** to show the old menu bar and use File there. Restore requires confirmation and restart, replaces the current data, and first creates a pre-restore snapshot. Use the same Windows profile that created the backup.
 
 ### Why will the hotspot not start after Windows Update?
 
@@ -103,9 +103,13 @@ The operator must follow applicable messaging rules, send promotional messages o
 
 No. The operator access fee, where offered, is separate from money collected for the operator's hotspot packages. SMS is also separate from the Courtney access subscription. The account or checkout page shows the active payment options.
 
+### Where are the File, View, Account and Help menus?
+
+They are inside the dashboard under **Desktop controls**. On Windows, press **Alt** to show the old top menu bar. The **Operator account** card holds the link, status, manage and unlink actions. In a normal browser, desktop-only buttons show a clear note and stay off.
+
 ### Where can I replay the onboarding tour?
 
-Use **Replay tour** in the top-right dashboard bar. The tour can be started again after it has been completed or skipped.
+Use **Replay tour** in the top-right dashboard bar. The rebuilt v3 tour starts once for each operator and can be started again after it has been completed or skipped.
 
 ### Is SYNTHNET ISP Network part of this Windows app?
 

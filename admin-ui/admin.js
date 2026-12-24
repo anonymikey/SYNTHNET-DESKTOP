@@ -172,40 +172,58 @@
     };
   }
 
-  /* ---------- First-run operator tour ---------- */
+  /* ---------- First-run operator tour (v3) ---------- */
   const tourCard = $('tourCard');
-  const TOUR_COMPLETION_KEY = 'synthnetAdminTour.v2';
-  // Keep the callout above both the dimming layer and the highlighted dashboard target.
+  const tourOverlay = $('tourOverlay');
+  const tourSpotlight = $('tourSpotlight');
+  const tourDots = $('tourDots');
+  const TOUR_COMPLETION_KEY = 'synthnetAdminTour.v3';
+  // Keep the callout and spotlight above both the dimming layer and the highlighted dashboard target.
   if (tourCard) { if (tourCard.parentElement !== document.body) document.body.appendChild(tourCard); tourCard.classList.add('hidden'); }
+  if (tourSpotlight) { if (tourSpotlight.parentElement !== document.body) document.body.appendChild(tourSpotlight); tourSpotlight.classList.add('hidden'); }
   const tourSteps = [
-    { target: '#statHot', title: 'Start with the gate', text: 'Confirm Hotspot and Internet gate are ON before customers connect. If the gate is unavailable, SYNTHNET keeps the hotspot stopped to prevent free internet leaks.' },
+    { target: '#networkStatusSection', title: 'Start with the gate', text: 'Confirm Hotspot and Internet gate are ON before customers connect. If the gate is unavailable, SYNTHNET keeps the hotspot stopped to prevent free internet leaks.' },
+    { target: '#operatorAccountCard', title: 'Link your operator account', text: 'Link this desktop to your SYNTHNET operator account here. Check managed access, open your account page, or unlink this computer. Account buttons stay off in a normal browser; use the desktop app for them.' },
+    { target: '#desktopMenus', title: 'Your desktop menus live here', text: 'File, View and Help now sit inside the dashboard under Desktop controls. The old top menu bar is still there: press Alt to show it on Windows.' },
     { target: '#clientsSection', title: 'Watch connected devices', text: 'This is where you see phones, TVs and laptops, their package state, time remaining, and the controls to revoke or award access.' },
-    { target: '#paymentsSection', title: 'Connect your own payments', text: 'Configure your own Courtney Tech credentials in File > Edit settings (.env), restart, then test the connection here. Never share the API key or secret.' },
-    { target: '#ispSection', title: 'Scale into ISP Network', text: 'The premium ISP Network extension is separate from this Windows app. Use it for multi-site MikroTik, Omada, plans, vouchers, payments, and network operations; no router or payment secrets are collected here.' },
+    { target: '#paymentsSection', title: 'Connect your own payments', text: 'Configure your own Courtney Tech credentials from Desktop controls > File > Edit settings (.env), restart, then test the connection here. Never share the API key or secret.' },
     { target: '#smsSection', title: 'Add optional SMS', text: 'Use your own SMS.OTS token and approved sender ID in the SMS Connection panel. Save and test with your own number; the token is never displayed. Manage opt-outs in Do not message.' },
     { target: '#festiveMessagesSection', title: 'Share a festive connection message', text: 'Personalize a holiday greeting or offer for a poster, or prefill the existing SMS broadcast. Replace bracketed offer prompts and review recipients; nothing sends until you confirm in the broadcast composer.' },
     { target: '#portalThemeSection', title: 'Style the customer portal', text: 'Choose the Christmas or New Year appearance manually, or assign holiday dates in Automatic mode. Preview the portal and save your choice.' },
-    { target: '#updatesSection', title: 'Protect local data during upgrades', text: 'Before a newer app version starts, SYNTHNET attempts an encrypted local recovery snapshot. Create one manually or restore from File menu options. Snapshots are tied to the same Windows user profile.' },
+    { target: '#updatesSection', title: 'Protect local data during upgrades', text: 'Before a newer app version starts, SYNTHNET attempts an encrypted local recovery snapshot. Make one or restore one from File in Desktop controls. Snapshots are tied to the same Windows user profile.' },
     { target: '#hotspotSection', title: 'Recover from Windows hotspot delays', text: 'After Windows Update, reconnect the uplink, wait briefly, and use Start hotspot again. Check the Windows tethering status and internet-gate message; never bypass a gate failure.' },
-    { target: '#helpSection', title: 'Read the desktop policy and FAQs', text: 'The in-app privacy policy and operator agreement are drafts for owner and legal review, not a recorded acceptance. The FAQ covers local data, recovery, hotspot startup, festive messages, and this replayable tour.' },
-    { target: '#bellBtn', title: 'Stay informed', text: 'The notification bell records important payment, device, outage, gate and update events. Help and update controls remain available from the dashboard.' }
+    { target: '#helpSection', title: 'Read the desktop policy and FAQs', text: 'The in-app privacy policy and operator agreement are drafts for owner and legal review, not a recorded acceptance. The FAQ covers local data, recovery, desktop controls, hotspot startup, festive messages, and this replayable tour.' },
+    { target: '#bellBtn', title: 'Stay informed', text: 'The notification bell records important payment, device, outage, gate and update events. Use Replay tour beside the bell to see this tour again.' }
   ];
   let tourIndex = 0;
   let tourActive = false;
+  let tourPositionTimers = [];
   let welcomeTimer = null;
+  const prefersReducedMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   function showAdminWelcome() {
     const welcome = $('adminWelcome'); if (!welcome) return;
     clearTimeout(welcomeTimer); welcome.classList.remove('hidden', 'welcome-leaving');
     welcomeTimer = setTimeout(() => { welcome.classList.add('welcome-leaving'); setTimeout(() => { welcome.classList.add('hidden'); welcome.classList.remove('welcome-leaving'); }, 260); }, 5200);
   }
   function finishTour() {
-    $('tourOverlay').classList.add('hidden');
+    tourOverlay.classList.add('hidden');
     if (tourCard) tourCard.classList.add('hidden');
-    tourActive = false; document.documentElement.classList.remove('tour-scroll-locked'); document.body.classList.remove('tour-scroll-locked');
+    if (tourSpotlight) tourSpotlight.classList.add('hidden');
+    tourActive = false; tourPositionTimers.forEach(clearTimeout); tourPositionTimers = [];
+    document.documentElement.classList.remove('tour-scroll-locked'); document.body.classList.remove('tour-scroll-locked');
     document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
     try { localStorage.setItem(TOUR_COMPLETION_KEY, 'done'); } catch {}
     updateTourButton();
     showAdminWelcome();
+  }
+  function renderTourDots() {
+    if (!tourDots) return;
+    tourDots.replaceChildren();
+    tourSteps.forEach((_, index) => {
+      const dot = document.createElement('span');
+      dot.className = 'tour-dot' + (index === tourIndex ? ' is-active' : index < tourIndex ? ' is-done' : '');
+      tourDots.appendChild(dot);
+    });
   }
   function showTourStep(index) {
     tourIndex = Math.max(0, Math.min(index, tourSteps.length - 1));
@@ -215,29 +233,53 @@
     if (target) { target.classList.add('tour-target'); alignTourTarget(target); }
     $('tourStep').textContent = `SYNTHNET v0.0.6 TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
     $('tourTitle').textContent = step.title; $('tourText').textContent = step.text;
+    renderTourDots();
     $('tourBack').disabled = tourIndex === 0; $('tourBack').classList.toggle('opacity-40', tourIndex === 0);
     $('tourNext').textContent = tourIndex === tourSteps.length - 1 ? 'Finish tour' : 'Next';
-    requestAnimationFrame(() => requestAnimationFrame(positionTourCard));
-    setTimeout(positionTourCard, 100);
+    tourPositionTimers.forEach(clearTimeout); tourPositionTimers = [];
+    const place = () => positionTourCard();
+    requestAnimationFrame(() => requestAnimationFrame(place));
+    [90, 260, 480].forEach((ms) => tourPositionTimers.push(setTimeout(place, ms)));
+    if (tourCard) { try { tourCard.focus({ preventScroll: true }); } catch { tourCard.focus(); } }
   }
   function alignTourTarget(target) {
     const rect = target.getBoundingClientRect();
-    const desiredTop = Math.max(0, window.scrollY + rect.top - Math.max(24, (window.innerHeight - Math.min(rect.height, window.innerHeight)) / 2));
-    window.scrollTo({ top: desiredTop, behavior: 'auto' });
+    const viewport = window.innerHeight;
+    const height = Math.min(rect.height, viewport - 32);
+    let top;
+    if (height <= viewport - 32 - 320) top = Math.max(0, window.scrollY + rect.top - 92);
+    else if (height <= viewport - 32) top = Math.max(0, window.scrollY + rect.top - Math.max(24, (viewport - height) / 2));
+    else top = Math.max(0, window.scrollY + rect.top - 88);
+    window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
   function positionTourCard() {
+    if (!tourActive) return;
     const card = $('tourCard'), target = document.querySelector(tourSteps[tourIndex].target);
     if (!card || !target) return;
     const rect = target.getBoundingClientRect(), gap = 18, margin = 16, cardRect = card.getBoundingClientRect();
     const below = rect.bottom + gap + cardRect.height <= window.innerHeight - margin;
-    const top = below ? rect.bottom + gap : Math.max(margin, rect.top - cardRect.height - gap);
-    const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - cardRect.width / 2), window.innerWidth - cardRect.width - margin);
+    const top = below ? rect.bottom + gap : Math.max(margin, Math.min(window.innerHeight - margin - cardRect.height, rect.top - cardRect.height - gap));
+    const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - cardRect.width / 2), Math.max(margin, window.innerWidth - cardRect.width - margin));
     const arrowLeft = Math.min(Math.max(22, rect.left + rect.width / 2 - left - 8), cardRect.width - 38);
     card.dataset.placement = below ? 'bottom' : 'top';
     card.style.setProperty('--arrow-left', `${arrowLeft}px`);
     card.style.top = `${top}px`; card.style.left = `${left}px`;
+    if (tourSpotlight) {
+      const pad = 7;
+      const sTop = Math.max(4, rect.top - pad), sLeft = Math.max(4, rect.left - pad);
+      const sRight = Math.min(window.innerWidth - 4, rect.right + pad), sBottom = Math.min(window.innerHeight - 4, rect.bottom + pad);
+      tourSpotlight.style.top = `${sTop}px`; tourSpotlight.style.left = `${sLeft}px`;
+      tourSpotlight.style.width = `${Math.max(24, sRight - sLeft)}px`; tourSpotlight.style.height = `${Math.max(24, sBottom - sTop)}px`;
+    }
   }
-  function startTour() { tourActive = true; document.documentElement.classList.add('tour-scroll-locked'); document.body.classList.add('tour-scroll-locked'); $('tourOverlay').classList.remove('hidden'); if (tourCard) tourCard.classList.remove('hidden'); showTourStep(0); }
+  function startTour() {
+    tourActive = true;
+    document.documentElement.classList.add('tour-scroll-locked'); document.body.classList.add('tour-scroll-locked');
+    tourOverlay.classList.remove('hidden');
+    if (tourCard) tourCard.classList.remove('hidden');
+    if (tourSpotlight) tourSpotlight.classList.remove('hidden');
+    showTourStep(0);
+  }
   function updateTourButton() {
     let completed = false; try { completed = localStorage.getItem(TOUR_COMPLETION_KEY) === 'done'; } catch {}
     $('tourBtn').textContent = completed ? 'Replay tour' : 'Start tour';
@@ -246,10 +288,23 @@
   updateTourButton();
   $('tourBtn').onclick = startTour;
   $('tourSkip').onclick = finishTour;
-  $('tourBack').onclick = () => showTourStep(tourIndex - 1);
+  $('tourBack').onclick = () => { if (tourIndex > 0) showTourStep(tourIndex - 1); };
   $('tourNext').onclick = () => tourIndex === tourSteps.length - 1 ? finishTour() : showTourStep(tourIndex + 1);
-  document.addEventListener('keydown', (event) => { if (tourActive && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) event.preventDefault(); if (event.key === 'Escape' && !$('tourOverlay').classList.contains('hidden')) finishTour(); });
-  ['wheel', 'touchmove'].forEach((type) => document.addEventListener(type, (event) => { if (tourActive && !event.target.closest('.tour-card')) event.preventDefault(); }, { passive: false }));
+  document.addEventListener('keydown', (event) => {
+    if (!tourActive) return;
+    if (event.key === 'Escape') { event.preventDefault(); finishTour(); return; }
+    const node = event.target instanceof Element ? event.target : null;
+    const typing = node && node.closest('input, select, textarea');
+    const control = node && node.closest('button, a');
+    if (event.key === 'ArrowRight' && !typing) { event.preventDefault(); if (tourIndex < tourSteps.length - 1) showTourStep(tourIndex + 1); return; }
+    if (event.key === 'ArrowLeft' && !typing) { event.preventDefault(); if (tourIndex > 0) showTourStep(tourIndex - 1); return; }
+    if (event.key === 'Enter' && !typing && !control) { event.preventDefault(); if (tourIndex === tourSteps.length - 1) finishTour(); else showTourStep(tourIndex + 1); return; }
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) && !typing && !control) event.preventDefault();
+  });
+  ['wheel', 'touchmove'].forEach((type) => document.addEventListener(type, (event) => {
+    const node = event.target instanceof Element ? event.target : null;
+    if (tourActive && !(node && node.closest('.tour-card'))) event.preventDefault();
+  }, { passive: false }));
   window.addEventListener('resize', () => { if (!$('tourOverlay').classList.contains('hidden')) positionTourCard(); });
 
   /* ---------- Hotspot ---------- */

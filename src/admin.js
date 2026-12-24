@@ -62,6 +62,7 @@ router.get('/admin/insights.js', (_req, res) => sendAdminUi(res, 'insights.js'))
 router.get('/admin/sms.js', (_req, res) => sendAdminUi(res, 'sms.js'));
 router.get('/admin/dashboard-redesign.css', (_req, res) => sendAdminUi(res, 'dashboard-redesign.css', 'text/css'));
 router.get('/admin/dashboard-shell.js', (_req, res) => sendAdminUi(res, 'dashboard-shell.js'));
+router.get('/admin/desktop.js', (_req, res) => sendAdminUi(res, 'desktop.js'));
 router.get('/admin/festive.js', (_req, res) => sendAdminUi(res, 'festive.js'));
 
 const fails = new Map();

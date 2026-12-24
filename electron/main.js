@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, shell, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, shell, clipboard, safeStorage, ipcMain } = require('electron');
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const updater = require('./updater');
@@ -165,6 +165,7 @@ function cancelOperatorLink() { activeLinkController?.abort(); }
 function setCancelLinkEnabled(enabled) {
   const item = Menu.getApplicationMenu()?.getMenuItemById('cancel-operator-link');
   if (item) item.enabled = enabled;
+  notifyDesktopState();
 }
 
 async function unlinkOperatorAccount() {
@@ -183,6 +184,7 @@ async function unlinkOperatorAccount() {
     const revoked = await client.revokeCredential(record.installationId, record.credential);
     if (!revoked) throw new Error('account_service_unavailable');
     operatorStore.remove();
+    notifyDesktopState();
     await dialog.showMessageBox(win || undefined, { type: 'info', title: 'Desktop unlinked', message: 'This desktop has been unlinked and its server credential revoked.', buttons: ['OK'], noLink: true });
   } catch (error) {
     await dialog.showMessageBox(win || undefined, { type: 'warning', title: 'Could not unlink desktop', message: 'The server could not confirm revocation, so the credential was kept safely on this computer.', detail: accountErrorMessage(error), buttons: ['Open account', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true }).then((r) => { if (r.response === 0) openApprovedExternal(`${WEBSITE_URL}/account`); });
@@ -256,10 +258,82 @@ function showPostUpdateCongratulations(previousVersion) {
   }).catch(() => {}), 1800);
 }
 
+function desktopState() {
+  let linked = false, locked = false;
+  try {
+    if (!operatorStore || !operatorStore.isAvailable()) locked = true;
+    else linked = Boolean(operatorStore.load());
+  } catch { locked = true; }
+  return { available: true, version: app.getVersion(), linked, locked, linking: Boolean(linkStarting || activeLinkController) };
+}
+
+function notifyDesktopState() {
+  try { if (win && !win.isDestroyed()) win.webContents.send('synthnet-desktop-state-changed', desktopState()); } catch { /* window not ready */ }
+}
+
+async function confirmQuitFromDashboard() {
+  showWindow();
+  const choice = await dialog.showMessageBox(win || undefined, {
+    type: 'warning', title: 'Quit SYNTHNET?',
+    message: 'Quit SYNTHNET and stop the hotspot?',
+    detail: 'Connected customers will lose internet access until the hotspot starts again.',
+    buttons: ['Quit and stop hotspot', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true
+  });
+  if (choice.response === 0) await quit();
+}
+
+// Fixed list: dashboard buttons can only call these actions, never arbitrary shell or file access.
+const DESKTOP_ACTIONS = Object.freeze({
+  'file.settings': () => openInNotepad(ENV_FILE),
+  'file.portal': () => openInNotepad(path.join(DATA_DIR, 'portal.json')),
+  'file.dataFolder': () => shell.openPath(DATA_DIR),
+  'file.backup': () => createManualDataBackup(),
+  'file.restore': () => restoreDataBackup(),
+  'file.backupsFolder': () => shell.openPath(dataBackupManager.backupDir),
+  'file.quit': () => confirmQuitFromDashboard(),
+  'view.reload': () => { setTimeout(() => { try { win?.webContents.reload(); } catch { /* window closed */ } }, 150); },
+  'view.devtools': () => { win?.webContents.toggleDevTools(); },
+  'account.link': () => startOperatorLink(),
+  'account.sync': () => syncManagedAccess(),
+  'account.cancelLink': () => cancelOperatorLink(),
+  'account.manage': () => openOperatorAccount(),
+  'account.unlink': () => unlinkOperatorAccount(),
+  'help.website': () => openApprovedExternal(`${WEBSITE_URL}/?from=app#download`),
+  'help.isp': () => openApprovedExternal(`${WEBSITE_URL}/isp?from=desktop-menu`),
+  'help.status': () => openStatusPage(),
+  'help.updates': () => checkForUpdates({ force: true }),
+  'help.contact': () => openApprovedExternal(`mailto:${DEVELOPER_EMAIL}?subject=SYNTHNET%20feature%20request%20or%20support`),
+  'help.previewPortal': () => shell.openExternal(`http://localhost:${port}/login`)
+});
+const DESKTOP_ACTION_NAMES = Object.freeze(Object.keys(DESKTOP_ACTIONS));
+
+function isDashboardSender(event) {
+  if (!win || event.sender !== win.webContents) return false;
+  try { return String(event.senderFrame?.url || '').startsWith(`http://localhost:${port}/`); } catch { return false; }
+}
+
+function registerDesktopBridge() {
+  ipcMain.handle('synthnet-desktop-state', (event) => {
+    if (!isDashboardSender(event)) throw new Error('unavailable');
+    return desktopState();
+  });
+  ipcMain.handle('synthnet-desktop-action', async (event, action) => {
+    if (!isDashboardSender(event)) return { ok: false, error: 'unavailable' };
+    if (typeof action !== 'string' || !DESKTOP_ACTION_NAMES.includes(action)) return { ok: false, error: 'unknown_action' };
+    try {
+      await DESKTOP_ACTIONS[action]();
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'action_failed' };
+    }
+  });
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1200, height: 820, minWidth: 720, title: 'SYNTHNET', backgroundColor: '#020617', icon: ICON,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+    autoHideMenuBar: true, // File, View, Account and Help are in the dashboard; press Alt to show the native menu bar.
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') }
   });
   const url = `http://localhost:${port}/admin#t=${encodeURIComponent(process.env.ADMIN_TOKEN)}`;
   const load = () => win.loadURL(url).catch(() => {});
@@ -369,6 +443,7 @@ app.whenReady().then(async () => {
   }
   ensureFirewall(port);
   buildMenus();
+  registerDesktopBridge();
   createWindow();
   openProductWebsite();
   showPostUpdateCongratulations(previousRunningVersion);

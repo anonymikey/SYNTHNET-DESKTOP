@@ -8,6 +8,10 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ### Added
 
+**Dashboard controls and operator account card.** File, View, Account and Help are now inside the dashboard under Desktop controls, and an Operator account card shows link status with link, refresh, manage, cancel and unlink actions. On Windows, the native menu bar stays available behind Alt. A normal browser shows a clear note and keeps desktop-only buttons off. The dashboard uses a small fixed bridge to the desktop app, so the buttons need the next desktop app build; the layout and tour arrive through automatic UI updates.
+
+**Rebuilt operator tour (v3).** The first-run tour starts once for each operator with a spotlight frame, progress dots, smooth scrolling, and keyboard control (arrow keys, Enter and Esc). Steps now point to the operator account card and the new dashboard controls.
+
 **Seasonal operator greeting popup.** When an operator opens the desktop app during the festive season, the dashboard shows animated greetings in order: Christmas (15-25 December) with a tree, lights, and snow; Boxing Day (26 December) with gifts and confetti; a New Year countdown (27-31 December) with a live day/hour/minute/second countdown to the new year; then New Year (1-21 January, three weeks) with fireworks, stars, and the new year number. A greeting appears once per day, only after the dashboard unlocks, and waits for the operator tour to finish. It is a UI file, so it arrives through the existing automatic UI updates.
 
 **Automatic dashboard and portal UI updates.** Existing v0.0.6 installs check the SYNTHNET website for UI-only changes at startup and every 15 minutes. The app downloads changed dashboard or portal files over HTTPS, checks each file against the published SHA-256 manifest, and uses the verified copy on the next page load or refresh. The installed version stays v0.0.6, the installer is not replaced, and local operator data is not touched. If a download fails, the app keeps the previous verified UI or the bundled files. Changes to Electron main code, server logic, or other app files still need a normal release.

@@ -27,5 +27,6 @@ test('build creates the deployable static site', () => {
   assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/manifest.json')), 'desktop UI manifest must be published for automatic UI updates');
   assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/admin/index.html')));
   assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/admin/festive.js')), 'seasonal greeting popup must be published with the dashboard UI');
+  assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/admin/desktop.js')), 'dashboard desktop controls bridge script must be published with the dashboard UI');
   assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/portal/index.html')));
 });

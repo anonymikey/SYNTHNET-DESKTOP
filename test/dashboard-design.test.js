@@ -45,6 +45,7 @@ test('dashboard assets are served through local admin routes and remain packaged
   const pkg = JSON.parse(read('package.json'));
   assert.match(routes, /\/admin\/dashboard-redesign\.css/);
   assert.match(routes, /\/admin\/dashboard-shell\.js/);
+  assert.match(routes, /\/admin\/desktop\.js/);
   assert.ok(pkg.build.files.includes('admin-ui/**'));
 });
 
@@ -78,17 +79,23 @@ test('desktop policy, terms and FAQ are clearly drafts and describe verified dat
   assert.match(content, /not automatically renew/);
 });
 
-test('v0.0.6 tour targets exist and remains available after completion', () => {
+test('v3 tour targets exist, highlights operator account and desktop controls, and remains replayable', () => {
   const html = read('admin-ui/index.html');
   const script = read('admin-ui/admin.js');
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   const targets = [...script.matchAll(/\{ target: '#([^']+)'/g)].map((match) => match[1]);
-  assert.ok(targets.length >= 10, 'the existing tour should cover legacy and newly added operator areas');
+  assert.ok(targets.length >= 12, 'the v3 tour should cover operator account, desktop controls and operator areas');
   for (const target of targets) assert.ok(ids.has(target), `tour target #${target} must exist`);
-  assert.match(script, /synthnetAdminTour\.v2/);
+  assert.match(script, /synthnetAdminTour\.v3/);
   assert.match(script, /localStorage\.getItem\(TOUR_COMPLETION_KEY\) !== 'done'/);
   assert.match(script, /completed \? 'Replay tour' : 'Start tour'/);
   assert.match(html, /id="tourBtn"/);
+  assert.match(html, /id="tourSpotlight"/);
+  assert.match(html, /id="tourDots"/);
+  assert.match(script, /#operatorAccountCard/);
+  assert.match(script, /#desktopMenus/);
   assert.match(script, /Protect local data during upgrades/);
   assert.match(script, /Recover from Windows hotspot delays/);
+  assert.match(script, /ArrowRight/);
+  assert.match(script, /ArrowLeft/);
 });
