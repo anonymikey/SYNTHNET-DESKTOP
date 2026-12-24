@@ -1,4 +1,4 @@
-# SYNTHNET Desktop (v0.0.4)
+# SYNTHNET Desktop (v0.0.7)
 
 Install once, run as Administrator, manage everything from the dashboard.
 
@@ -7,7 +7,7 @@ Install once, run as Administrator, manage everything from the dashboard.
 2. In this folder: `npm install` (downloads Electron, koffi, Tailwind).
 3. Test without installing: open **PowerShell as Administrator** here and run `npm run app`.
    Alternatively, run `start.bat` as Administrator for color-coded startup and service logs in the console.
-4. Make the installer: `npm run dist` -> `dist\SYNTHNET-Setup-0.0.2.exe`. The assisted installer lets the user choose the install location and per-user/per-machine mode, creates Desktop and Start menu availability, and asks for Administrator permission because hotspot control requires elevation.
+4. Make the installer: `npm run dist` -> `dist\SYNTHNET-Setup-0.0.7.exe`. The assisted installer lets the user choose the install location and per-user/per-machine mode, creates Desktop and Start menu availability, and asks for Administrator permission because hotspot control requires elevation.
    Windows SmartScreen may warn because the installer is unsigned: More info > Run anyway. The installer uses the SYNTHNET brand artwork and launches the app after setup unless the user clears that option.
 
 ## What happens when SYNTHNET starts
@@ -15,12 +15,31 @@ Install once, run as Administrator, manage everything from the dashboard.
 2. Opens Windows Firewall for the portal port, starts the portal server.
 3. Starts the **Internet gate** (downloads the WinDivert driver on first run) so unpaid phones reach only the portal.
 4. Renames + starts the Windows hotspot: `SYNTHNET_VOUCHER_HOTSPOT` / `12345678` (change in `.env`).
-5. Opens the dashboard (token entered automatically). The SYNTHNET website opens in the default browser; a first install or version update opens the release history, while a normal launch opens the latest-build section. Closing the window hides it to the tray; **Quit stops the hotspot**.
-6. Checks the private SYNTHNET release API shortly after startup and every six hours thereafter. If a newer published version is available, Windows shows a native notification; clicking it opens the internal SYNTHNET release page without exposing the GitHub repository. The check is non-blocking and silently tolerates offline use. **Help > Check for updates** runs an immediate manual check.
+5. Opens the dashboard (token entered automatically). The SYNTHNET website opens in the default browser; a first install or version update opens the release history, while a normal launch opens the latest-build section. Closing the window hides it to the tray; **Quit stops the hotspot**. The first-run tour (v3) starts once and points to the Operator account card and Desktop controls.
+6. Checks the private SYNTHNET release API shortly after startup and every six hours thereafter. If a newer published version is available, Windows shows a native notification; clicking it opens the internal SYNTHNET release page without exposing the GitHub repository. The check is non-blocking and silently tolerates offline use. **Desktop controls → Help → Check for updates** runs an immediate manual check; you can also press **Alt** and use **Help > Check for updates** in the menu bar.
 
 For installation questions or developer contact, email `anonymiketech@gmail.com` or visit `https://synthnetdesktop.anonymiketech.space`.
 
-Edit settings: File menu > *Edit settings (.env)* (restart app after) or *Edit portal.json* (prices, till number, branding; instant). Change the admin password in the dashboard's **Change admin password** section; it takes effect immediately and is saved for the next restart.
+Settings: open **Desktop controls → File** in the dashboard and choose **Edit settings (.env)** (restart the app after) or **Edit portal page, prices, till (portal.json)** (prices, till number, branding; instant). You can also press **Alt** and use **File** in the old menu bar. Change the admin password in the dashboard's **Change admin password** section; it takes effect immediately and is saved for the next restart.
+
+## Desktop controls and Operator account (v0.0.7)
+
+The dashboard now carries the desktop controls that used to live only in the top-left menu bar.
+
+- **Desktop controls** in the dashboard has the **File**, **View**, and **Help** groups:
+  - **File**: Edit settings (.env), Edit portal page, prices, till (portal.json), Open data folder, Create encrypted recovery backup now, Restore from recovery backup…, Open recovery backups folder, and Quit SYNTHNET (stops hotspot).
+  - **View**: Reload dashboard and Toggle developer tools.
+  - **Help**: Open SYNTHNET website, Explore ISP Network (premium), Open system performance and status, Check for updates, Contact developer / request a feature, and Preview guest portal in browser.
+- **Operator account** card in the dashboard shows whether this desktop is linked. It has **Link this desktop…**, **Cancel linking request**, **Refresh managed access status**, **Manage operator account**, and **Unlink this desktop…**.
+  - Linking shows a 12-character pairing code. The app copies the code and opens `https://synthnetdesktop.anonymiketech.space/account`. Sign in there, paste the code, approve the desktop within 10 minutes, then return to the app.
+  - The operator's password is entered only on the website. The installation credential is kept in Windows secure storage.
+  - **Unlink this desktop…** asks for confirmation and revokes the desktop credential on the server.
+- **Alt menu**: on Windows, press **Alt** to show the old menu bar. It has the same File, View, Account, and Help actions.
+- **Normal browser view**: if you open the dashboard in a normal web browser, desktop-only buttons stay off and a clear note says to use the SYNTHNET desktop app. The controls work only inside the desktop app.
+- **Version note**: automatic UI updates can deliver dashboard layout and tour changes to existing v0.0.6 installs, but these File, View, Account, and Help buttons and the Operator account actions need app v0.0.7 installed.
+- **First-run tour (v3)**: the tour starts once for each operator in v0.0.7 and points to the Operator account card and Desktop controls first. Use **Replay tour** in the dashboard header to start it again.
+
+Recovery backups: open **Desktop controls → File** and choose **Create encrypted recovery backup now** or **Restore from recovery backup…**. You can also press **Alt** and use **File** in the menu bar. Restore needs confirmation and a restart, and makes a pre-restore snapshot first.
 
 ## Test plan (do in this order; tell me which step fails)
 1. Dashboard shows **Hotspot: On** and **Internet gate: ON**. (If the gate is OFF the red banner says why.)
@@ -363,10 +382,10 @@ Files: `src/mac.js` · `src/tvlink.js` · `src/vouchers.js` (addTvByMac, tvTarge
 ---
 # Building the desktop app (Windows installer)
 
-`SYNTHNET Setup 0.10.0.exe` is the installer for this version (NSIS, x64). To rebuild it yourself on Windows:
+`SYNTHNET-Setup-0.0.7.exe` is the installer for this version (NSIS, x64). To rebuild it yourself on Windows:
 
 1. Install Node.js 20+ and run `npm install` in the project folder (this also fetches the build assets).
-2. Run `npm run dist`. The installer is written to `dist\SYNTHNET Setup <version>.exe`.
+2. Run `npm run dist`. The installer is written to `dist\SYNTHNET-Setup-<version>.exe`.
 
 Good to know
 - **The app asks for Administrator rights** every time it starts (the .exe is marked "run as administrator"). That is required: the internet gate (WinDivert) and the hotspot settings need it. Windows shows the normal UAC prompt.
