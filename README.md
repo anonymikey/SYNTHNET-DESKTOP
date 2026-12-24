@@ -29,6 +29,12 @@ Never ask an operator for their email password, one-time sign-in link, M-Pesa PI
 
 The app requires Windows Administrator rights for network-level hotspot and internet-gate control. The installer is not code-signed yet, so Windows SmartScreen may require **More info → Run anyway**.
 
+## Automatic UI updates
+
+The dashboard and guest portal UI files (HTML, CSS, JS) are published on the SYNTHNET website at `/desktop-ui/` with a SHA-256 manifest. Installed app v0.0.6 checks the manifest at startup and every 15 minutes, downloads changed files over HTTPS, verifies them, and serves the verified copy on the next page load or refresh. The app version stays the same and local data is not changed. If a download fails, the app keeps the previous verified UI or the bundled files. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off.
+
+To publish a simple UI update without a new installer: edit `admin-ui/*` or the portal UI files in `public/*`, run `npm run sync:desktop-ui` to refresh `website/src/desktop-ui` and its manifest, then push so Vercel deploys the site. Tests fail if the website copy is out of date. Electron main code, server logic, and other files still need a normal release.
+
 ## Local data recovery
 
 Before SYNTHNET starts a newer app version, it creates an encrypted recovery snapshot of the local `data` folder. The snapshot is made before the updated app loads its services or migrates data. If Windows secure storage is unavailable or the backup cannot be completed, the upgraded app stops before starting those services; the operator's existing data is left in place. Re-launch SYNTHNET after resolving the reported issue. Repeating the same version transition does not create duplicate upgrade snapshots.

@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "files": {
+    "admin/admin.js": {
+      "sha256": "f821babad753a887ecc1aacbad83f23d236c27da56ffbab22e83da38568934c5",
+      "bytes": 39934
+    },
+    "admin/dashboard-redesign.css": {
+      "sha256": "5a7961279d3aabcf019ef5aef57838b6f8b0389bae26531a0cae30ce5b994abb",
+      "bytes": 8382
+    },
+    "admin/dashboard-shell.js": {
+      "sha256": "fae1b945502b691f3e73064851b0bd5a378885aa40df16d039aa5e5859c6be60",
+      "bytes": 1521
+    },
+    "admin/greeting.js": {
+      "sha256": "fa77ce7c56411bc59d3e9f1d17bc5b6f4e5ffd5e73cb4670ff4e74cad61e7985",
+      "bytes": 5063
+    },
+    "admin/index.html": {
+      "sha256": "459a902f9f8e97a617bcd0e0843788bec55c3a93efce35f29678226bfd2427b0",
+      "bytes": 79889
+    },
+    "admin/insights.js": {
+      "sha256": "f556a78bda769741babbbc3b68e5f2c3925fda3ebf9b83923e625788982ec2b8",
+      "bytes": 26538
+    },
+    "admin/notifications.js": {
+      "sha256": "500d6c04c44ed073d0b9a7223004dbb022ea86d0f4b166eae8b3108ccec545b4",
+      "bytes": 17041
+    },
+    "admin/sms.js": {
+      "sha256": "0753847639d781b1899783a4881ecde483c3cc5e8dd7fb1c7dfc518a235c5640",
+      "bytes": 11429
+    },
+    "admin/sound.js": {
+      "sha256": "15bd2e7245fbd9c597f8fb612688d4deaaff94d6d0ad272f6d0b4905ec0fc7e0",
+      "bytes": 5878
+    },
+    "admin/tv.js": {
+      "sha256": "946b0a6edbf4ce9ac56f6a2e4cc6f46ac3bdeae87c4485cf51f46856311d4ed2",
+      "bytes": 845
+    },
+    "portal/connectsound.js": {
+      "sha256": "44ae2284315ca5a8fd2b12a7eb0210f719f5e1353716f4a08d8e4b6fc9f86b09",
+      "bytes": 9803
+    },
+    "portal/greeting.js": {
+      "sha256": "43f45a90eee8e9d7dcc190c2655908c820cde43dd72e7938c32cbcf4dea28701",
+      "bytes": 8724
+    },
+    "portal/index.html": {
+      "sha256": "624e9a5543e6ed26ca57739342e0dd03f48eb6582b4ea015381fd6e25b6aba37",
+      "bytes": 27647
+    },
+    "portal/paypopup.js": {
+      "sha256": "c98bdb055db1b2ad1b128550e668c29769b5941c97b44fb48f9893515538c726",
+      "bytes": 16750
+    },
+    "portal/portal.js": {
+      "sha256": "e539d35412879df0465db76450c73ff12eb4f38c781ea7a406348429722d3ba7",
+      "bytes": 29502
+    }
+  }
+}

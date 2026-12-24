@@ -6,6 +6,10 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 <!-- Add plain-language notes under Unreleased. -->
 
+### Added
+
+**Automatic dashboard and portal UI updates.** Existing v0.0.6 installs check the SYNTHNET website for UI-only changes at startup and every 15 minutes. The app downloads changed dashboard or portal files over HTTPS, checks each file against the published SHA-256 manifest, and uses the verified copy on the next page load or refresh. The installed version stays v0.0.6, the installer is not replaced, and local operator data is not touched. If a download fails, the app keeps the previous verified UI or the bundled files. Changes to Electron main code, server logic, or other app files still need a normal release.
+
 ## [0.0.6] - 2026-12-18
 
 

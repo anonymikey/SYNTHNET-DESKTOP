@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, dialog, nativeImage, shell, clipboard, s
 const path = require('path'), fs = require('fs'), crypto = require('crypto');
 const { execFile } = require('child_process');
 const updater = require('./updater');
+const remoteUi = require('../src/remote-ui');
 const { isAllowedExternalUrl } = require('./external-links');
 const { createSecureOperatorStore } = require('./secure-operator-store');
 const { createDataBackupManager } = require('./data-backups');
@@ -310,6 +311,7 @@ async function quit() {
   if (quitting) return; quitting = true;
   activeLinkController?.abort();
   clearInterval(updateTimer);
+  remoteUi.stop();
   try {
     await require('../src/gate').stop();
     // If the hotspot kept running without the gate, unpaid users would get free internet.
@@ -371,6 +373,7 @@ app.whenReady().then(async () => {
   openProductWebsite();
   showPostUpdateCongratulations(previousRunningVersion);
   startUpdateChecker();
+  remoteUi.start();   // automatic dashboard/portal UI refresh; keeps the installed version and local data
 
   // ORDER MATTERS: the gate must be filtering BEFORE the hotspot exists, so no device ever gets a free-internet moment.
   const gate = require('../src/gate'), hotspot = require('../src/hotspot'), guard = require('../src/guard');

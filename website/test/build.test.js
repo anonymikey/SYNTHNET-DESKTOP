@@ -24,4 +24,7 @@ test('build creates the deployable static site', () => {
   for (const file of publicFiles(path.join(root, 'public'))) { const data = fs.readFileSync(file, 'utf8'); assert.doesNotMatch(data, /test-server-role-key-never-public/); assert.doesNotMatch(data, /SUPABASE_SERVICE_ROLE_KEY/); }
   const isp = fs.readFileSync(path.join(root, 'public/isp.html'), 'utf8'); assert.match(isp, /ISP Network/); assert.match(isp, /coming soon/i); assert.match(isp, /Access is currently closed/); assert.match(isp, /isp-waitlist-form/); assert.match(isp, /src="\/waitlist\.js"/); assert.doesNotMatch(isp, /MikroTik HotSpot/); assert.doesNotMatch(isp, /src="\/isp\.js"/);
   const routes = fs.readFileSync(path.join(root, 'public/manus-routes.json'), 'utf8'); assert.match(routes, /"\/status"/); assert.match(routes, /"\/isp"/);
+  assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/manifest.json')), 'desktop UI manifest must be published for automatic UI updates');
+  assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/admin/index.html')));
+  assert.ok(fs.existsSync(path.join(root, 'public/desktop-ui/portal/index.html')));
 });

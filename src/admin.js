@@ -31,6 +31,12 @@ const PLACEHOLDER = 'change-me-please';
 const CURRENT_VERSION = require('../package.json').version;
 const WEBSITE_URL = 'https://synthnetdesktop.anonymiketech.space';
 const UI = path.join(__dirname, '..', 'admin-ui');
+const remoteUi = require('./remote-ui');
+function sendAdminUi(res, file, type) {
+  res.set('Cache-Control', 'no-store');
+  if (type) res.type(type);
+  res.sendFile(remoteUi.resolve('admin', file) || path.join(UI, file), (err) => { if (err && !res.headersSent) res.status(404).end(); });
+}
 const isMac = (s) => /^[0-9a-f]{2}(-[0-9a-f]{2}){5}$/i.test(s || '');
 
 function localAddresses() {
@@ -49,13 +55,13 @@ router.use(['/admin', '/api/admin'], (req, res, next) => {
   next();
 });
 
-router.get('/admin', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'index.html')));
-router.get('/admin/admin.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'admin.js')));
-router.get('/admin/greeting.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'greeting.js')));
-router.get('/admin/insights.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'insights.js')));
-router.get('/admin/sms.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'sms.js')));
-router.get('/admin/dashboard-redesign.css', (_req, res) => res.set('Cache-Control', 'no-store').type('text/css').sendFile(path.join(UI, 'dashboard-redesign.css')));
-router.get('/admin/dashboard-shell.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'dashboard-shell.js')));
+router.get('/admin', (_req, res) => sendAdminUi(res, 'index.html'));
+router.get('/admin/admin.js', (_req, res) => sendAdminUi(res, 'admin.js'));
+router.get('/admin/greeting.js', (_req, res) => sendAdminUi(res, 'greeting.js'));
+router.get('/admin/insights.js', (_req, res) => sendAdminUi(res, 'insights.js'));
+router.get('/admin/sms.js', (_req, res) => sendAdminUi(res, 'sms.js'));
+router.get('/admin/dashboard-redesign.css', (_req, res) => sendAdminUi(res, 'dashboard-redesign.css', 'text/css'));
+router.get('/admin/dashboard-shell.js', (_req, res) => sendAdminUi(res, 'dashboard-shell.js'));
 
 const fails = new Map();
 function tokenOk(given) {
@@ -355,8 +361,8 @@ router.get('/api/admin/sound', (_req, res) => res.json({ sound: sound.get(), pre
 router.post('/api/admin/sound', (req, res) => soundTry(res, () => sound.save(req.body || {})));
 router.post('/api/admin/sound/upload', (req, res) => soundTry(res, () => sound.setCustom((req.body || {}).dataUrl, (req.body || {}).name)));
 router.post('/api/admin/sound/clear', (_req, res) => soundTry(res, () => sound.clearCustom()));
-router.get('/admin/tv.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'tv.js')));
-router.get('/admin/sound.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'sound.js')));
+router.get('/admin/tv.js', (_req, res) => sendAdminUi(res, 'tv.js'));
+router.get('/admin/sound.js', (_req, res) => sendAdminUi(res, 'sound.js'));
 
 /* ---------------- Notification bell ---------------- */
 const nOverview = () => ({ counts: events.counts(), prefs: events.prefs(), categories: events.CATEGORIES });
@@ -366,7 +372,7 @@ router.post('/api/admin/notifications/read', (req, res) => { const b = req.body 
 router.post('/api/admin/notifications/seen', (_req, res) => { events.markSeen(); res.json({ ok: true, counts: events.counts() }); });
 router.post('/api/admin/notifications/clear', (req, res) => res.json({ ok: true, removed: events.clear({ scope: (req.body || {}).scope === 'all' ? 'all' : 'read' }), counts: events.counts() }));
 router.post('/api/admin/notifications/prefs', (req, res) => { try { events.setMuted((req.body || {}).muted); res.json({ ok: true, ...nOverview() }); } catch (e) { res.status(400).json({ error: e.message }); } });
-router.get('/admin/notifications.js', (_req, res) => res.set('Cache-Control', 'no-store').sendFile(path.join(UI, 'notifications.js')));
+router.get('/admin/notifications.js', (_req, res) => sendAdminUi(res, 'notifications.js'));
 
 /* ---------------- Business overview: daily income + growth (Nairobi days) ---------------- */
 router.get('/api/admin/income', async (req, res) => {

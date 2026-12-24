@@ -17,6 +17,7 @@ const reconnect = require('./src/reconnect');
 const events = require('./src/events');
 const sound = require('./src/sound');
 const tvlink = require('./src/tvlink');
+const remoteUi = require('./src/remote-ui');
 const { normMac } = require('./src/mac');
 let managedCourtneyClient = null;
 
@@ -71,7 +72,17 @@ app.get(['/', '/login', '/my-devices'], async (req, res) => {
     console.error('[auth] Could not restore session for portal page:', e.message);
   }
   if (!isPortalHost(req) && !session) return noCache(res).redirect(302, `${PORTAL_URL}/login`);
-  noCache(res).sendFile(path.join(__dirname, 'public', 'index.html'));
+  noCache(res).sendFile(remoteUi.resolve('portal', 'index.html') || path.join(__dirname, 'public', 'index.html'));
+});
+/* Portal UI assets: use the verified automatic UI update when one is cached, else the bundled file. */
+const PORTAL_UI_ASSETS = new Set(['portal.js', 'greeting.js', 'paypopup.js', 'connectsound.js']);
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const name = req.path.replace(/^\/+/, '');
+  if (!PORTAL_UI_ASSETS.has(name)) return next();
+  const file = remoteUi.resolve('portal', name);
+  if (!file) return next();
+  res.sendFile(file, { maxAge: '1h' }, (err) => { if (err && !res.headersSent) next(); });
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '1h' }));
 
@@ -430,6 +441,7 @@ function configureManagedCourtney({ operatorStore, deviceLinkClient }) {
 
 module.exports = { start, PORT, PORTAL_URL, configureManagedCourtney };
 if (require.main === module) {   // start.bat / npm start: portal + internet gate (the desktop app does this itself)
+  remoteUi.start();
   start().then(() => require('./src/gate').start()).then(async (g) => {
     const gate = require('./src/gate'), guard = require('./src/guard'), hotspot = require('./src/hotspot');
     if (g.active) console.log('[gate] ACTIVE: unpaid devices see only the portal');
