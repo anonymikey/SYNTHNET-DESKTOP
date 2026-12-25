@@ -8,6 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <title>SYNTHNET ISP Network — coming soon</title>
+  <link rel="stylesheet" href="/festive.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -18,11 +19,11 @@
     </div>
   </header>
   <main id="main">
-    <section class="section shell" style="min-height:72vh;display:grid;place-items:center;padding-top:90px;padding-bottom:90px">
-      <div class="download-card" style="width:100%;max-width:900px;grid-template-columns:1fr 220px">
-        <div>
+    <section class="section shell isp-soon-section">
+      <div class="download-card isp-soon-card">
+        <div class="isp-soon-copy">
           <p class="eyebrow"><span class="pulse"></span> PREMIUM ISP EXTENSION · UNDER DEVELOPMENT</p>
-          <h1 style="font-size:clamp(44px,6vw,76px)">The ISP Network<br><em>is coming soon.</em></h1>
+          <h1>The ISP Network<br><em>is coming soon.</em></h1>
           <p class="download-copy">The separate SYNTHNET ISP Network control plane for MikroTik, TP-Link Omada, hotspot billing, RADIUS, vouchers, payments, sessions, and reporting is still being built.</p>
           <p class="download-copy">Access is currently closed while we complete the authenticated backend, provider adapters, security controls, and network validation. No workspace, router controls, payment settings, or customer data are available from this page.</p>
           <form id="isp-waitlist-form" class="waitlist-form" novalidate>
@@ -40,5 +41,6 @@
   </main>
   <footer class="site-footer"><div class="shell footer-bottom"><span>© <span id="year">%YEAR%</span> SYNTHNET</span><span>ISP Network access is not enabled.</span></div></footer>
   <script src="/waitlist.js" defer></script>
+  <script src="/festive.js" defer></script>
 </body>
 </html>

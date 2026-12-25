@@ -176,3 +176,15 @@ body.has-release-announcement{overflow:hidden}
 .mobile-nav .nav-account-new-badge{margin-left:8px}
 
 @media(prefers-reduced-motion:reduce){.ticker{overflow-x:auto}.ticker-track{animation:none!important;transform:none!important}.ticker-group[aria-hidden=true]{display:none}}
+
+/* Public page phone fixes: coming-soon ISP page and legal text wrap safely. */
+.isp-soon-section{min-height:72vh;display:grid;place-items:center;padding-top:90px;padding-bottom:90px}
+.isp-soon-card{width:100%;max-width:900px;grid-template-columns:minmax(0,1fr) 220px;gap:32px}
+.isp-soon-copy{min-width:0;overflow-wrap:anywhere}
+.isp-soon-copy h1{font-size:clamp(40px,6vw,76px);line-height:1.02;letter-spacing:-.06em;overflow-wrap:anywhere}
+.isp-soon-copy .eyebrow{overflow-wrap:anywhere}
+.legal-content,.sharing-copy,.legal-lede,.legal-card,.legal-card p,.legal-card li,.legal-card h2{overflow-wrap:anywhere}
+.legal-card a{overflow-wrap:anywhere}
+@media (max-width:900px){.isp-soon-card{grid-template-columns:minmax(0,1fr);gap:28px}}
+@media (max-width:700px){.isp-soon-section{min-height:auto;padding-top:56px;padding-bottom:64px}}
+@media (max-width:560px){.isp-soon-copy h1{font-size:clamp(38px,12vw,56px)}.waitlist-fields{flex-direction:column}.waitlist-fields input{width:100%;min-height:46px;padding:0 12px}.waitlist-fields .button{width:100%}.legal-content h1,.sharing-copy h1{font-size:clamp(38px,11.5vw,58px)}.legal-card{padding:24px 0}.legal-card p,.legal-card li{font-size:13.5px;line-height:1.75}}
