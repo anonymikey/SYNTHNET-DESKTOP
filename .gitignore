@@ -15,6 +15,9 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+android/.gradle/
+android/app/build/
+android/build/
 coverage/
 playwright-report/
 test-results/
