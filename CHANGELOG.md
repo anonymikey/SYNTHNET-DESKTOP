@@ -11,33 +11,33 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ### Added
 
-**Dashboard controls and Operator account card.** File, View, Account and Help now live inside the dashboard under **Desktop controls**, so operators do not need to hunt for the top-left menu bar. The **Operator account** card shows the desktop link status and gives clear actions: link this desktop, cancel a pending link, refresh managed access status, open the operator account page, and unlink this desktop. On Windows, the old menu bar is still available: press **Alt** to show it. In a normal browser, desktop-only buttons stay off and a clear note explains that they work in the desktop app. These controls use a small, fixed bridge in the desktop app, so they start working only after the operator installs v0.0.7. The dashboard layout and tour text can still arrive through automatic UI updates.
+**Dashboard controls and Operator account card.** File, View, Account and Help now live inside the dashboard under **Desktop controls**, so operators do not need to hunt for the top-left menu bar. The **Operator account** card shows the desktop link status and gives clear actions: link this desktop, cancel a pending link, refresh managed access status, open the operator account page, and unlink this desktop. On Windows, the old menu bar is still available: press **Alt** to show it. In a normal browser, desktop-only buttons stay off and a clear note explains that they work in the desktop app. These desktop buttons are part of the app build, so they work only after the operator installs v0.0.7. The dashboard layout and tour text can still arrive through automatic UI updates.
 
-**Operator account on the website (`/account`).** Operators now have one clear account page for desktop services: sign in with a one-time email link (no password), approve a desktop with the 12-character pairing code from the app, review or revoke connected desktops, check Courtney Tech access (KSh 400 per month or KSh 3,000 per year where offered; renewal is manual), and submit a payout destination after Courtney access is active. Payout details are encrypted while waiting for owner review, are entered manually in Courtney Tech, and show status on the account page. Operator fees are separate from hotspot customer payments, and SMS billing is not included. These website changes apply as soon as the website deploys; they do not need an app installer.
+**Operator account on the website.** Operators now have one clear account page for desktop services: sign in with a one-time email link (no password), approve a desktop with the 12-character pairing code from the app, review or revoke connected desktops, check Courtney Tech access (KSh 400 per month or KSh 3,000 per year where offered; renewal is manual), and submit a payout destination after Courtney access is active. Payout details are encrypted while waiting for owner review, are entered manually in Courtney Tech, and show status on the account page. Operator fees are separate from hotspot customer payments, and SMS billing is not included. Website changes apply as soon as they are live; they do not need an app installer.
 
-**Operator sign-in email tools.** Sign-in emails use a branded SYNTHNET design with the hosted logo, gradient bands, and subtle animation where the mail app supports it. The account page shows an owner-only **Sign-in email templates** panel to addresses in `OPERATOR_ADMIN_EMAILS`: choose each Supabase Auth email, edit the subject and HTML, see a live preview, and copy both into the Supabase dashboard. Edits stay in that browser only. The sign-in page now reminds operators to check their spam or junk folder, and sign-in links always use the production HTTPS address even if `SITE_URL` is set to localhost or a non-HTTPS value. Delivery can use custom SMTP (for example Resend) in Supabase with no app change needed.
+**Operator sign-in email tools.** Sign-in emails use a branded SYNTHNET design with the logo, gradient bands, and subtle animation where the mail app supports it. Owner operators get an owner-only **Sign-in email templates** panel on the account page: choose a sign-in email, edit the subject and HTML, see a live preview, and copy both ready to paste. Edits stay in that browser only. The sign-in page now reminds operators to check their spam or junk folder, and sign-in links always use the live SYNTHNET account address.
 
-**Rebuilt operator tour (v3).** The first-run tour starts once for each operator with a spotlight frame, progress dots, smooth scrolling, and keyboard control (arrow keys, Enter and Esc). Steps now point to the Operator account card and Desktop controls first, then cover payments, SMS, festive messages, portal style, updates, hotspot recovery, policy and the notification bell. **Replay tour** stays in the dashboard header. The new tour key makes every operator see the rebuilt tour once after this update.
+**Rebuilt operator tour (v3).** The first-run tour starts once for each operator with a spotlight frame, progress dots, smooth scrolling, and keyboard control (arrow keys, Enter and Esc). Steps now point to the Operator account card and Desktop controls first, then cover payments, SMS, festive messages, portal style, updates, hotspot recovery, policy and the notification bell. **Replay tour** stays in the dashboard header. Every operator sees the rebuilt tour once after this update.
 
-**Seasonal operator greeting popup.** The dashboard shows animated greetings in date order: Christmas (15-25 December) with a tree, lights, and snow; Boxing Day (26 December) with gifts and confetti; a live New Year countdown (27-31 December) with days, hours, minutes, and seconds; then New Year (1-21 January, three weeks) with fireworks, stars, and the new year number. A greeting appears once per day, only after the dashboard unlocks, and waits for the operator tour to finish. This is a UI file and already arrives through automatic UI updates.
+**Seasonal operator greeting popup.** The dashboard shows animated greetings in date order: Christmas (15-25 December) with a tree, lights, and snow; Boxing Day (26 December) with gifts and confetti; a live New Year countdown (27-31 December) with days, hours, minutes, and seconds; then New Year (1-21 January, three weeks) with fireworks, stars, and the new year number. A greeting appears once per day, only after the dashboard unlocks, and waits for the operator tour to finish. This greeting already arrives through automatic UI updates.
 
-**Automatic dashboard and portal UI updates.** Installed v0.0.6 and newer apps check the SYNTHNET website for UI-only changes at startup and every 15 minutes. The app downloads changed dashboard or portal files over HTTPS, checks each file against the published SHA-256 manifest, and serves the verified copy on the next page load or refresh. The installed version stays the same, the installer is not replaced, and local operator data is not touched. If a download fails, the app keeps the previous verified UI or the bundled files. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off. Dashboard layout, tour text, and festive popups can arrive this way; Electron main code and server changes need an installer.
+**Automatic dashboard and portal UI updates.** Installed v0.0.6 and newer apps check the SYNTHNET website for dashboard-only and portal-only changes at startup and every 15 minutes. The app checks each changed file before use. The installed version stays the same, the installer is not replaced, and local operator data is not touched. If a check fails, the app keeps the previous UI or the built-in files. Dashboard layout, tour text, and festive popups can arrive this way; other app changes need an installer.
 
-**Website details around releases and accounts.** The homepage announces the latest release in a modal, shows release artwork, explains which older releases are archived, links to the newest stable release, and shows platform icons. The navigation has an **Operator account** link with a NEW badge that hides after three link interactions. Billing options on the account page reflect which payment methods are currently enabled. Without an app update, these website changes are already live after deploy.
+**Website details around releases and accounts.** The homepage announces the latest release in a modal, shows release artwork, explains which older releases are archived, links to the newest stable release, and shows platform icons. The navigation has an **Operator account** link with a NEW badge that hides after three link interactions. Billing options on the account page reflect which payment methods are currently enabled. Without an app update, these website changes are already live.
 
 ### Changed
 
-**Account page experience.** The `/account` page is restyled as an operator workspace console with clear sections for linking a desktop, connected desktops, Courtney Tech access, and payout setup. The repeated "Back to SYNTHNET" link at the bottom is removed; the top link and brand link remain. Sign-in guidance tells operators to check spam or junk if the email does not arrive.
+**Account page experience.** The account page is restyled as an operator workspace console with clear sections for linking a desktop, connected desktops, Courtney Tech access, and payout setup. The repeated "Back to SYNTHNET" link at the bottom is removed; the top link and brand link remain. Sign-in guidance tells operators to check spam or junk if the email does not arrive.
 
 **Recovery and local data during this upgrade.** Installing v0.0.7 over an older version still keeps settings, packages, vouchers, payment records, notifications, and operator data in `%APPDATA%\SYNTHNET\data`. Before a newer version starts, SYNTHNET attempts an encrypted local recovery snapshot and stops before services start if that snapshot fails. The dashboard and the Alt menu both keep the manual backup and restore controls.
 
 ### Fixed
 
-**Sign-in link address.** The sign-in link helper now falls back to `https://synthnetdesktop.anonymiketech.space/account` when `SITE_URL` is localhost or not HTTPS, so links from email do not open a local address.
+**Sign-in link address.** Email sign-in links now always open the live SYNTHNET account page, so they do not open a local address.
 
 ### Upgrade notes
 
-**Install v0.0.7 to turn on the dashboard controls.** The bridge for File, View, Account and Help buttons and the Operator account card is part of the desktop app, so these buttons work only after installing this build. The festive popups, the rebuilt v3 tour, the dashboard layout, and all website account changes do not wait for the installer: existing v0.0.6 installs receive the UI changes through automatic UI updates, and the website changes apply after deploy.
+**Install v0.0.7 to turn on the dashboard controls.** The File, View, Account and Help buttons and the Operator account card are part of the desktop app, so they work only after installing this build. The festive popups, the rebuilt v3 tour, the dashboard layout, and all website account changes do not wait for the installer: existing v0.0.6 installs receive the UI changes through automatic UI updates, and the website changes apply without an app update.
 
 ## [0.0.6] - 2026-12-18
 
@@ -60,24 +60,19 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ## [0.0.5] - 2026-11-10
 
-<!-- Add plain-language notes under Unreleased. -->
-
 ### Fixed
 **Provider and community link flow.** SMS.OTS, Courtney Tech, WhatsApp, Telegram, SYNTHNET website, and developer-contact links now open through a strict approved external-link policy from the desktop app. Unknown or insecure destinations remain blocked.
 
 ### Added
 **Desktop update banner.** When the desktop app opens the SYNTHNET website, it passes its installed version. If a newer release is available, the website shows a private release-page banner. Dismissal is stored in local storage for that release and automatically expires when the installed version reaches the latest release.
 
-**Mobile foundation without a public APK promise.** Added an internal shared API and mobile architecture contract. v0.0.5 does not build, advertise, or link an APK; the Windows desktop remains the local network-control layer.
+**Mobile apps are not part of this release.** v0.0.5 does not build, advertise, or link an Android app. The Windows desktop remains the local network-control layer.
 
 ## [0.0.4] - 2026-11-07
 
-
-<!-- Add plain-language notes under Unreleased. -->
-
 ### Added
 
-**In-app Courtney Tech setup.** Operators can now enter their own Courtney Tech API key, API secret, and numeric payment account ID directly in the desktop Admin dashboard. Values are validated, written only to the local `.env`, applied immediately, and never returned to the dashboard or public website.
+**In-app Courtney Tech setup.** Operators can now enter their own Courtney Tech payment credentials (API key, API secret, and numeric payment account ID) directly in the desktop Admin dashboard. Values are checked, saved only on the operator's computer, applied immediately, and never shown on the dashboard or public website.
 
 **Official update communities.** The desktop support card and public sharing page now link to the SYNTHNET WhatsApp channel, WhatsApp community, and Telegram channel with real brand icons.
 
@@ -88,7 +83,7 @@ All notable changes to SYNTHNET Desktop are documented here.
 
 ### Fixed
 
-**More reliable first-run internet gate setup.** WinDivert downloads now use an isolated temporary staging folder, retry incomplete downloads, validate both x64 driver files before activation, and avoid reusing stale archives from interrupted setup attempts. Failure messages now explain likely Windows Security, antivirus, permissions, and locked-file causes without allowing the hotspot to start with an inactive gate.
+**More reliable first-run internet gate setup.** Gate setup now retries incomplete downloads, checks the driver files before activation, and avoids stale files from interrupted setup attempts. Failure messages now explain likely Windows Security, antivirus, permissions, and locked-file causes without allowing the hotspot to start with an inactive gate.
 
 **Credential setup guidance.** The Admin dashboard and application guide now explain the Courtney Tech API key, API secret, numeric account ID, SMS.OTS token, and approved sender ID setup in a clear sequence. Provider credentials remain local to the operator's computer and are never displayed or sent to the public website.
 

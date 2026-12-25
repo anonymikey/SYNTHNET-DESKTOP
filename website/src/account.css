@@ -60,7 +60,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none}
 .operator-nav small{color:#82969e;font-size:10px;font-weight:500;line-height:1.4}
 .side-card{padding:14px;border:1px solid rgba(85,212,223,.2);border-radius:12px;background:rgba(71,199,205,.05)}
 .side-card small{display:block;margin-bottom:6px;color:#59d8e1;font-size:9px;font-weight:800;letter-spacing:.16em}
-.side-card p{margin:0;color:#91a6ae;font-size:11px;line-height:1.6}
+.side-card p{margin:0;color:#91a6ae;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
 .side-card a{color:#7ce0e3;text-decoration:none}
 
 .operator-main{display:grid;gap:16px;min-width:0}
@@ -93,8 +93,8 @@ button:disabled{opacity:.55;cursor:wait;transform:none}
 .empty-state{margin:0;padding:12px;border:1px dashed rgba(136,169,178,.18);border-radius:10px;color:#82969e;font-size:11px;line-height:1.5}
 
 .subscription-panel{padding-top:22px;margin-top:0}
-.subscription-copy,.subscription-footnote{margin:0;color:#91a6ae;font-size:11px;line-height:1.65}
-.subscription-status{margin:15px 0;padding:12px 13px;border:1px solid rgba(136,169,178,.15);border-left:3px solid rgba(136,169,178,.28);border-radius:10px;background:rgba(2,9,14,.38);color:#c5dade;font-size:11px;line-height:1.55}
+.subscription-copy,.subscription-footnote{margin:0;color:#91a6ae;font-size:11px;line-height:1.65;overflow-wrap:anywhere}
+.subscription-status{margin:15px 0;padding:12px 13px;border:1px solid rgba(136,169,178,.15);border-left:3px solid rgba(136,169,178,.28);border-radius:10px;background:rgba(2,9,14,.38);color:#c5dade;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 .subscription-status.is-active{border-color:rgba(117,225,170,.25);border-left-color:#75e1aa;color:#a4e6bd;background:rgba(60,140,90,.08)}
 .subscription-status.is-warning{border-color:rgba(255,181,168,.25);border-left-color:#ffb5a8;color:#ffc0b4;background:rgba(140,70,60,.08)}
 .subscription-status.is-error{border-color:rgba(255,181,168,.3);border-left-color:#ffb5a8;color:#ffc0b4}
@@ -105,7 +105,7 @@ button:disabled{opacity:.55;cursor:wait;transform:none}
 .payment-method input{flex:0 0 16px;width:16px;min-height:16px;margin:2px 0 0;accent-color:#65dbe0}
 .payment-method span{display:grid;gap:4px}
 .payment-method strong{color:#e9f2f5;font-size:12px}
-.payment-method small{color:#91a6ae;font-size:10px;line-height:1.5}
+.payment-method small{color:#91a6ae;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
 .payment-method.is-unavailable{opacity:.6;cursor:not-allowed}
 .billing-phone-group{margin:14px 0}
 .billing-phone-group[hidden]{display:none}
@@ -121,10 +121,10 @@ button:disabled{opacity:.55;cursor:wait;transform:none}
 .subscription-footnote{margin-top:13px;font-size:10px}
 
 .payout-panel,.payout-admin-panel{padding-top:22px;margin-top:0}
-.payout-copy{margin:0 0 10px;color:#91a6ae;font-size:11px;line-height:1.65}
+.payout-copy{margin:0 0 10px;color:#91a6ae;font-size:11px;line-height:1.65;overflow-wrap:anywhere}
 .payout-copy:last-of-type{margin-bottom:0}
 .payout-copy a{color:#7ce0e3}
-.payout-status{margin:15px 0;padding:12px 13px;border:1px solid rgba(136,169,178,.15);border-left:3px solid rgba(136,169,178,.28);border-radius:10px;background:rgba(2,9,14,.38);color:#c5dade;font-size:11px;line-height:1.55}
+.payout-status{margin:15px 0;padding:12px 13px;border:1px solid rgba(136,169,178,.15);border-left:3px solid rgba(136,169,178,.28);border-radius:10px;background:rgba(2,9,14,.38);color:#c5dade;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
 .payout-status.is-active{border-color:rgba(117,225,170,.25);border-left-color:#75e1aa;color:#a4e6bd;background:rgba(60,140,90,.08)}
 .payout-status.is-warning{border-color:rgba(255,181,168,.25);border-left-color:#ffb5a8;color:#ffc0b4;background:rgba(140,70,60,.08)}
 .payout-form{display:grid;gap:8px;margin-top:12px}

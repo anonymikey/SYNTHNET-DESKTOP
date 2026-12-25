@@ -22,6 +22,13 @@ test('API normalizes releases from a fake GitHub server', { concurrency: false }
   fail = true; process.env.GITHUB_OWNER = 'example'; process.env.GITHUB_REPO = 'synthnet'; process.env.GITHUB_API_BASE = `http://127.0.0.1:${server.address().port}`; for (const entry of github._cache.values()) entry.updatedAt = Date.now() - 121000; const staleRes = responseRecorder(); await releases({}, staleRes); assert.equal(staleRes.statusCode, 200); assert.equal(staleRes.body.stale, true);
 });
 
+test('public release notes hide developer setup details and secrets', () => {
+  const notes = github.publicNotes('**Feature.** Works well. Set `SYNTHNET_UI_UPDATES=false` in `.env` to turn this off. Delivery uses Supabase and Vercel.\n\n<!-- internal note -->\n\n**Fix.** Safe text.');
+  assert.equal(/SYNTHNET_UI_UPDATES|\.env|Supabase|Vercel|<!--/i.test(notes), false);
+  assert.match(notes, /Works well\./);
+  assert.match(notes, /Safe text\./);
+});
+
 test('API returns safe errors without exposing GitHub details', { concurrency: false }, async () => { process.env.GITHUB_OWNER = ''; process.env.GITHUB_REPO = ''; github.clearCache(); const result = responseRecorder(); await latest({}, result); assert.equal(result.statusCode, 503); assert.equal(result.body.error, 'not_configured'); assert.equal(JSON.stringify(result.body).includes('token'), false); });
 
 test('waitlist registers a Resend contact and sends a confirmation without exposing provider errors', { concurrency: false }, async () => {
