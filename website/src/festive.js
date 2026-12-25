@@ -47,6 +47,7 @@
         message: 'After the joy of Christmas, today is for rest, sharing, and giving back. Thank you for keeping your community connected. Enjoy the holiday with family and friends.',
         sign: 'Warm wishes from the SYNTHNET team',
         cta: 'Continue to SYNTHNET',
+        stamp: '26 DEC',
         foot: 'Heri ya Siku ya Ndondi \u00b7 26 Desemba ' + year
       };
     }
@@ -58,6 +59,7 @@
         message: (year - 1) + ' is almost complete. Celebrate what you built this year, and get ready for new connections and new chances in ' + year + '.',
         sign: 'See you in ' + year + ' \u2014 the SYNTHNET team',
         cta: 'Continue to SYNTHNET',
+        stamp: '31 DEC',
         foot: 'Heri ya Mwaka Mpya ' + year + ' \u00b7 Karibu mwaka mpya'
       };
     }
@@ -69,6 +71,7 @@
         message: 'A new year brings new connections and new chances to grow. Thank you for building with SYNTHNET. We wish you a bright, healthy, and successful ' + year + '.',
         sign: 'With best wishes, the SYNTHNET team',
         cta: 'Continue to SYNTHNET',
+        stamp: '01 JAN',
         foot: 'Heri ya Mwaka Mpya ' + year + ' \u00b7 Karibu mwaka mpya'
       };
     }
@@ -79,6 +82,7 @@
       message: 'Thank you for being part of the SYNTHNET journey this year. May your Christmas be full of joy, peace, and warm moments with the people you love.',
       sign: 'Warm wishes from the SYNTHNET team',
       cta: 'Continue to SYNTHNET',
+      stamp: '25 DEC',
       foot: 'Heri ya Krismasi na mwaka mpya wenye baraka'
     };
   }
@@ -225,12 +229,16 @@
     return wrap;
   }
 
+  /* Bulbs hang on a sagging wire: the middle bulbs sit lower than the outer ones. */
   function addLights(host) {
+    var count = 9;
     var bar = node('div', 'wf-lights'); bar.setAttribute('aria-hidden', 'true');
-    for (var i = 0; i < 11; i++) {
-      var bulb = node('i');
+    for (var i = 0; i < count; i++) {
+      var bulb = node('i'), f = i / (count - 1);
       bulb.style.setProperty('--lc', LIGHT_COLORS[i % LIGHT_COLORS.length]);
       bulb.style.setProperty('--ld', (i * 0.16).toFixed(2) + 's');
+      bulb.style.setProperty('--drop', Math.round(Math.sin(Math.PI * f) * 16) + 'px');
+      bulb.style.left = (5 + f * 90).toFixed(1) + '%';
       bar.appendChild(bulb);
     }
     host.appendChild(bar);
@@ -308,24 +316,29 @@
       card.replaceChildren ? card.replaceChildren() : (card.innerHTML = '');
       card.className = 'wf-card wf-' + season.id;
       var close = node('button', 'wf-close', '\u00d7'); close.type = 'button'; close.setAttribute('aria-label', 'Close greeting'); close.onclick = api.close; card.appendChild(close);
+      /* Website postcard: art panel on the left (top on phones), message panel on the right. */
+      var artPane = node('div', 'wf-art-pane');
       if (season.id === 'christmas') {
-        addLights(card);
-        var treeWrap = node('div', 'wf-art'); treeWrap.appendChild(staticSvg(TREE_SVG)); card.appendChild(treeWrap);
+        addLights(artPane);
+        var treeWrap = node('div', 'wf-art'); treeWrap.appendChild(staticSvg(TREE_SVG)); artPane.appendChild(treeWrap);
         addSnow(particles);
       } else if (season.id === 'boxing') {
-        var giftWrap = node('div', 'wf-art wf-gift-art'); giftWrap.appendChild(staticSvg(GIFT_SVG)); card.appendChild(giftWrap);
+        var giftWrap = node('div', 'wf-art wf-gift-art'); giftWrap.appendChild(staticSvg(GIFT_SVG)); artPane.appendChild(giftWrap);
         addConfetti(particles);
       } else {
-        addYearArt(card, season.year);
+        addYearArt(artPane, season.year);
         addNewYearSky(particles);
       }
-      card.appendChild(node('p', 'wf-eyebrow', content.eyebrow));
-      card.appendChild(node('h2', 'wf-title', content.title)); card.lastChild.id = 'wfTitle';
-      card.appendChild(node('p', 'wf-msg', content.message));
-      if (season.id === 'countdown') card.appendChild(buildCountdown(season.year));
-      card.appendChild(node('p', 'wf-sign', content.sign));
-      var cta = node('button', 'wf-cta', content.cta); cta.type = 'button'; cta.onclick = api.close; card.appendChild(cta);
-      card.appendChild(node('p', 'wf-foot', content.foot));
+      var stamp = node('span', 'wf-stamp', content.stamp); stamp.setAttribute('aria-hidden', 'true'); artPane.appendChild(stamp);
+      var copy = node('div', 'wf-copy');
+      card.appendChild(artPane); card.appendChild(copy);
+      copy.appendChild(node('p', 'wf-eyebrow', content.eyebrow));
+      var title = node('h2', 'wf-title', content.title); title.id = 'wfTitle'; copy.appendChild(title);
+      copy.appendChild(node('p', 'wf-msg', content.message));
+      if (season.id === 'countdown') copy.appendChild(buildCountdown(season.year));
+      copy.appendChild(node('p', 'wf-sign', content.sign));
+      var cta = node('button', 'wf-cta', content.cta); cta.type = 'button'; cta.onclick = api.close; copy.appendChild(cta);
+      copy.appendChild(node('p', 'wf-foot', content.foot));
       lastFocus = document.activeElement;
       document.body.classList.add('wf-open');
       overlay.hidden = false; open = true;
