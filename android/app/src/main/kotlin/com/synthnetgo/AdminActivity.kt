@@ -87,6 +87,20 @@ class AdminActivity : ComponentActivity() {
         } catch (_: Exception) { }
     }
 
+    fun openHotspotSettings() {
+        val intents = listOf(
+            Intent("android.settings.TETHER_SETTINGS"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in intents) {
+            try {
+                startActivity(i)
+                return
+            } catch (_: Exception) { }
+        }
+    }
+
     private fun neededHotspotPermissions(): Array<String> {
         val list = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) list.add(Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -127,6 +141,11 @@ class AdminActivity : ComponentActivity() {
         @JavascriptInterface
         fun openWifiSettings() {
             activity.runOnUiThread { activity.openWifiSettings() }
+        }
+
+        @JavascriptInterface
+        fun openHotspotSettings() {
+            activity.runOnUiThread { activity.openHotspotSettings() }
         }
 
         @JavascriptInterface

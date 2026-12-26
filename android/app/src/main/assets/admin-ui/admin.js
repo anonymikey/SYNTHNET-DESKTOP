@@ -636,6 +636,15 @@
     const desktop = $('desktopSection');
     if (desktop) desktop.classList.add('hidden');
     document.body.classList.add('synth-mobile-app');
+    // Android cannot start an internet-sharing hotspot by itself. Open the phone hotspot settings instead.
+    const startBtn = document.querySelector('[data-hs="start"]');
+    if (startBtn) {
+      startBtn.onclick = async () => {
+        if (window.SynthNative && window.SynthNative.openHotspotSettings) window.SynthNative.openHotspotSettings();
+        const msg = $('hMsg');
+        if (msg) msg.textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet; clients then reach this portal.';
+      };
+    }
   })();
 
   /* ---------- Device controls (mobile) ---------- */
@@ -648,6 +657,8 @@
     $('vpnStartBtn').onclick = () => { native.startVpn(); setTimeout(refreshVpn, 1200); $('deviceMsg').textContent = 'Starting portal VPN…'; };
     $('vpnStopBtn').onclick = () => { native.stopVpn(); setTimeout(refreshVpn, 500); $('deviceMsg').textContent = 'Portal VPN stopped.'; };
     $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); };
+    const hsBtn = $('hotspotSettingsBtn');
+    if (hsBtn) hsBtn.onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet.'; };
     setInterval(refreshVpn, 5000);
   })();
 
