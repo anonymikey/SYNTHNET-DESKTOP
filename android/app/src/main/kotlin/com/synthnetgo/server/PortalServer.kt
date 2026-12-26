@@ -461,6 +461,7 @@ class PortalServer(private val context: Context) {
                     }
                     settings.setAdminPassword(password)
                     adminSessions.clear()
+                    settings.clearAdminSessions()
                     call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()) })
                 }
                 post("/login") {
@@ -485,6 +486,7 @@ class PortalServer(private val context: Context) {
                     if (!localOnly(call)) return@post
                     val given = call.request.header("x-admin-token") ?: ""
                     adminSessions.remove(given)
+                    settings.removeAdminSession(given)
                     call.respond(buildJsonObject { put("ok", true) })
                 }
             }
@@ -647,7 +649,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.5")
+                        put("currentVersion", "0.0.6")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -1124,6 +1126,7 @@ class PortalServer(private val context: Context) {
                     settings.setAdminPassword(next)
                     val keep = call.request.header("x-admin-token") ?: ""
                     adminSessions.keys.retainAll(setOf(keep))
+                    settings.keepAdminSessions(setOf(keep))
                     call.respond(buildJsonObject { put("ok", true) })
                 }
             }
@@ -1384,17 +1387,22 @@ class PortalServer(private val context: Context) {
         val b = ByteArray(32)
         random.nextBytes(b)
         val token = b.joinToString("") { "%02x".format(it) }
-        adminSessions[token] = System.currentTimeMillis() + 12 * 60 * 60_000L
+        val exp = System.currentTimeMillis() + 12 * 60 * 60_000L
+        adminSessions[token] = exp
+        settings.saveAdminSession(token, exp)
         return token
     }
 
     private fun adminSessionValid(token: String): Boolean {
         if (token.isEmpty()) return false
-        val exp = adminSessions[token] ?: return false
+        val exp = adminSessions[token] ?: settings.adminSessionExpiry(token)
+        if (exp == null) return false
         if (exp < System.currentTimeMillis()) {
             adminSessions.remove(token)
+            settings.removeAdminSession(token)
             return false
         }
+        adminSessions[token] = exp
         return true
     }
 

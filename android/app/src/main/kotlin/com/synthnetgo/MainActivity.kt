@@ -120,10 +120,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Long-press app shortcut: open the admin screen directly.
+        if (savedInstanceState == null) handleAdminIntent(intent)
+    }
+
+    companion object {
+        const val ACTION_OPEN_ADMIN = "com.synthnetgo.action.OPEN_ADMIN"
     }
 
     fun stopHotspot() {
         Thread { (application as SynthNetGoApp).server.hotspot.stop() }.start()
+    }
+
+    fun openAdmin() {
+        startActivity(Intent(this, AdminActivity::class.java))
+    }
+
+    private fun handleAdminIntent(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_ADMIN) {
+            intent.action = null
+            openAdmin()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAdminIntent(intent)
     }
 
     fun openWifiSettings() {
@@ -196,9 +219,9 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
                 "Hotspot: off · ${hs["message"]?.toString()?.trim('"') ?: ""}"
             }
             adminHint = if (app.server.settings.hasAdminPassword) {
-                "Admin: open http://127.0.0.1:${PortalServer.PORT}/admin in Chrome and enter your admin password. You can change it later in Security."
+                "Admin: tap Open admin dashboard and enter your admin password. Change it later in Security. You stay signed in for 12 hours, even after a restart."
             } else {
-                "Admin: open http://127.0.0.1:${PortalServer.PORT}/admin in Chrome to create your admin password."
+                "Admin: tap Open admin dashboard to create your admin password. You stay signed in for 12 hours, even after a restart."
             }
             kotlinx.coroutines.delay(3000)
         }
@@ -237,6 +260,9 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
 
         Spacer(modifier = Modifier.height(16.dp))
         Text(text = "Admin dashboard", style = MaterialTheme.typography.titleSmall)
+        Spacer(modifier = Modifier.height(4.dp))
+        Button(onClick = { activity.openAdmin() }) { Text("Open admin dashboard") }
+        Spacer(modifier = Modifier.height(6.dp))
         SelectionContainer {
             Text(
                 text = adminHint,
@@ -260,7 +286,7 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(onClick = { activity.openWifiSettings() }) { Text("Wi-Fi settings") }
         Text(
-            text = "Keep SynthNetGo on screen when you tap Start hotspot. The app stops the portal VPN first because many phones block the hotspot while a VPN is on.",
+            text = "Tap Start hotspot here, or use Start in the admin hotspot card inside the app. The app stops the portal VPN first because many phones block the hotspot while a VPN is on.",
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth()
         )

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">SynthNetGo</string>
+    <string name="shortcut_admin_short">Open admin</string>
+    <string name="shortcut_admin_long">Open SynthNetGo admin</string>
 </resources>

@@ -91,6 +91,63 @@ class SettingsStore(context: Context) {
         }
     }
 
+    // Admin login sessions survive an app or server restart. Saved as "token:expiryMillis" lines.
+    private fun loadAdminSessions(): MutableMap<String, Long> {
+        val out = mutableMapOf<String, Long>()
+        val raw = prefs.getString("adminSessions", "") ?: ""
+        raw.lineSequence().forEach { line ->
+            val i = line.lastIndexOf(':')
+            if (i > 0) {
+                val exp = line.substring(i + 1).toLongOrNull() ?: return@forEach
+                if (exp > System.currentTimeMillis()) out[line.substring(0, i)] = exp
+            }
+        }
+        return out
+    }
+
+    private fun saveAdminSessions(sessions: Map<String, Long>) {
+        val raw = sessions.entries.joinToString("\n") { "${it.key}:${it.value}" }
+        prefs.edit().putString("adminSessions", raw).apply()
+    }
+
+    @Synchronized
+    fun adminSessionExpiry(token: String): Long? {
+        if (token.isEmpty()) return null
+        val sessions = loadAdminSessions()
+        val exp = sessions[token] ?: return null
+        if (exp <= System.currentTimeMillis()) {
+            sessions.remove(token)
+            saveAdminSessions(sessions)
+            return null
+        }
+        return exp
+    }
+
+    @Synchronized
+    fun saveAdminSession(token: String, expiry: Long) {
+        val sessions = loadAdminSessions()
+        sessions[token] = expiry
+        saveAdminSessions(sessions)
+    }
+
+    @Synchronized
+    fun removeAdminSession(token: String) {
+        val sessions = loadAdminSessions()
+        if (sessions.remove(token) != null) saveAdminSessions(sessions)
+    }
+
+    @Synchronized
+    fun keepAdminSessions(keep: Set<String>) {
+        val sessions = loadAdminSessions()
+        sessions.keys.retainAll(keep)
+        saveAdminSessions(sessions)
+    }
+
+    @Synchronized
+    fun clearAdminSessions() {
+        prefs.edit().remove("adminSessions").apply()
+    }
+
     var hotspotSsid: String
         get() = prefs.getString("hotspotSsid", "SynthNetGo") ?: "SynthNetGo"
         set(value) { prefs.edit().putString("hotspotSsid", value).apply() }

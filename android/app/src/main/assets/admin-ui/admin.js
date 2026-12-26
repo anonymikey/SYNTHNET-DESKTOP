@@ -1,8 +1,12 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  (() => { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { sessionStorage.setItem('synthnetAdmin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
-  let token = sessionStorage.getItem('synthnetAdmin') || '';
+  const SESSION_KEY = 'synthnetAdminSession';
+  const readSession = () => { try { return localStorage.getItem(SESSION_KEY) || sessionStorage.getItem('synthnetAdmin') || ''; } catch { return sessionStorage.getItem('synthnetAdmin') || ''; } };
+  const saveSession = (t) => { try { localStorage.setItem(SESSION_KEY, t); } catch {} try { sessionStorage.removeItem('synthnetAdmin'); } catch {} };
+  const clearSession = () => { try { localStorage.removeItem(SESSION_KEY); } catch {} try { sessionStorage.removeItem('synthnetAdmin'); } catch {} };
+  (() => { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { saveSession(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
+  let token = readSession();
   let timers = [];
   let setupMode = false;
 
@@ -24,7 +28,7 @@
   const SynthAdmin = window.SynthAdmin = { api: (...a) => api(...a), $, el, badge: (...a) => badge(...a), toast: (m) => toast(m), say: (...a) => say2(...a), onStart: [], onLock: [] };
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 4000); }
   function lock(msg) {
-    token = ''; sessionStorage.removeItem('synthnetAdmin'); timers.forEach(clearInterval); timers = [];
+    token = ''; clearSession(); timers.forEach(clearInterval); timers = [];
     SynthAdmin.onLock.forEach((fn) => { try { fn(); } catch {} });
     refreshGate(msg || '');
   }
@@ -629,7 +633,7 @@
     document.querySelector('#gate h1').textContent = setupMode ? 'Create your admin password' : 'SYNTHNET Admin';
     $('gateIntro').textContent = setupMode
       ? 'Welcome. This is the first time. Create a password for the admin dashboard on this phone. You will use it each time you open the dashboard, and you can change it later in Security.'
-      : 'Enter your admin password to open the dashboard on this phone.';
+      : 'Enter your admin password to open the dashboard on this phone. You stay signed in on this phone for 12 hours, even after a restart.';
     if (d.authenticated) { $('gateMsg').textContent = ''; await start(); }
   }
   $('tokenBtn').onclick = async () => {
@@ -654,7 +658,7 @@
         return;
       }
       token = d.token;
-      sessionStorage.setItem('synthnetAdmin', token);
+      saveSession(token);
       $('tokenInput').value = ''; $('tokenConfirm').value = '';
       await start();
     } catch (e) {
