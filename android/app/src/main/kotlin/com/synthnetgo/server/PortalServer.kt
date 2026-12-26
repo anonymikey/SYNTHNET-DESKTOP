@@ -56,7 +56,14 @@ class PortalServer(private val context: Context) {
             LocalStore.copyAssetTree(context, "admin-ui", File(webDir, "admin-ui"))
             SessionManager.startSweep(sessionManager)
 
-            server = embeddedServer(CIO, port = PORT, host = "0.0.0.0") {
+            // watchPaths must be empty on Android: the default adds the working
+            // directory and loads a filesystem watcher that Android does not support.
+            server = embeddedServer(
+                factory = CIO,
+                port = PORT,
+                host = "0.0.0.0",
+                watchPaths = emptyList()
+            ) {
                 install(ContentNegotiation) { json(LocalStore.json) }
                 routing {
                     get("/api/config") { call.respond(buildConfig()) }
