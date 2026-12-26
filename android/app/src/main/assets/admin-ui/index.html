@@ -39,15 +39,18 @@
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
 
-  <!-- Token gate -->
+  <!-- Password gate -->
   <section id="gate" class="mx-auto max-w-sm px-4 py-20 space-y-4">
     <h1 class="text-2xl font-extrabold text-center">SYNTHNET Admin</h1>
     <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-      <input id="tokenInput" type="password" placeholder="ADMIN_TOKEN" autocomplete="off"
+      <p id="gateIntro" class="text-xs text-slate-400 text-center">Checking admin password settings…</p>
+      <input id="tokenInput" type="password" placeholder="Admin password" autocomplete="current-password"
              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+      <input id="tokenConfirm" type="password" placeholder="Confirm password" autocomplete="new-password"
+             class="hidden w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
       <button id="tokenBtn" class="w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3">Unlock</button>
       <p id="gateMsg" class="text-sm text-rose-400 min-h-[1.25rem] text-center"></p>
-      <p class="text-xs text-slate-400 text-center">Use the ADMIN_TOKEN from the settings file used by this running app. In the desktop app, open Desktop controls &gt; File &gt; Edit settings (.env), or press Alt for the menu bar. For start.bat, use the project .env. Restart after changing it.</p>
+      <p class="text-xs text-slate-400 text-center">The admin page works only on this phone. Your password is stored on this phone only.</p>
     </div>
   </section>
 
@@ -300,11 +303,13 @@
 
     <section id="secSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
       <h2 class="font-semibold">Change admin password</h2>
-      <p class="text-xs text-slate-400">Use 12–128 characters. Quotes, backslashes, and leading/trailing spaces aren’t allowed. It takes effect immediately and is saved for the next restart.</p>
-      <form id="adminTokenForm" class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-        <input id="newAdminToken" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="New admin password"
+      <p class="text-xs text-slate-400">Use 8–128 characters. Quotes, backslashes, and leading/trailing spaces aren’t allowed. Enter your current password, then choose a new one. The change takes effect immediately and is saved for the next restart.</p>
+      <form id="adminTokenForm" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+        <input id="currentAdminToken" type="password" autocomplete="current-password" required placeholder="Current password"
                class="min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
-        <input id="confirmAdminToken" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="Confirm new password"
+        <input id="newAdminToken" type="password" minlength="8" maxlength="128" autocomplete="new-password" required placeholder="New admin password"
+               class="min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
+        <input id="confirmAdminToken" type="password" minlength="8" maxlength="128" autocomplete="new-password" required placeholder="Confirm new password"
                class="min-w-0 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
         <button id="adminTokenSaveBtn" type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">Change password</button>
       </form>
@@ -400,6 +405,7 @@
           <button data-hs="start" class="rounded-xl bg-emerald-500 text-slate-950 py-2">Start</button>
           <button data-hs="stop" class="rounded-xl bg-rose-500 text-slate-950 py-2">Stop</button>
         </div>
+        <p class="text-xs text-slate-400">Android needs Wi-Fi switched on to start the hotspot. Start and stop the hotspot from the SynthNetGo app on the phone, with the app on screen. The app stops the portal VPN first, because many phones block the hotspot while a VPN is on. This phone hotspot shares Wi-Fi only and has no internet by itself.</p>
         <p id="hMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
       </section>
     </div>

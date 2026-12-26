@@ -39,6 +39,8 @@ class PortalVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.synthnetgo.vpn.START"
         const val ACTION_STOP = "com.synthnetgo.vpn.STOP"
+        @Volatile var active = false
+            private set
 
         fun start(context: Context) {
             val i = Intent(context, PortalVpnService::class.java).setAction(ACTION_START)
@@ -74,11 +76,13 @@ class PortalVpnService : VpnService() {
         tun = fd
         tunOut = java.io.FileOutputStream(fd.fileDescriptor)
         running = true
+        active = true
         worker = Thread({ loop(fd) }, "synthnetgo-vpn").apply { isDaemon = true; start() }
     }
 
     private fun stopVpn() {
         running = false
+        active = false
         try { tunOut?.close() } catch (_: Exception) { }
         tunOut = null
         try { tun?.close() } catch (_: Exception) { }

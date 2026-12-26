@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -124,6 +125,12 @@ class MainActivity : ComponentActivity() {
     fun stopHotspot() {
         Thread { (application as SynthNetGoApp).server.hotspot.stop() }.start()
     }
+
+    fun openWifiSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+        } catch (_: Exception) { }
+    }
 }
 
 private fun fetchConfig(): String {
@@ -151,6 +158,7 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
     var attempt by remember { mutableIntStateOf(0) }
     var hotspotText by remember { mutableStateOf("Hotspot: not started") }
     var vpnText by remember { mutableStateOf("Portal VPN: off") }
+    var adminHint by remember { mutableStateOf("Admin: checking password setup...") }
 
     LaunchedEffect(attempt) {
         serverText = "Starting server..."
@@ -186,6 +194,11 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
                 "Hotspot: on · SSID ${hs["ssid"]?.toString()?.trim('"') ?: "?"} · password ${hs["password"]?.toString()?.trim('"') ?: "?"}"
             } else {
                 "Hotspot: off · ${hs["message"]?.toString()?.trim('"') ?: ""}"
+            }
+            adminHint = if (app.server.settings.hasAdminPassword) {
+                "Admin: open http://127.0.0.1:${PortalServer.PORT}/admin in Chrome and enter your admin password. You can change it later in Security."
+            } else {
+                "Admin: open http://127.0.0.1:${PortalServer.PORT}/admin in Chrome to create your admin password."
             }
             kotlinx.coroutines.delay(3000)
         }
@@ -226,7 +239,7 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
         Text(text = "Admin dashboard", style = MaterialTheme.typography.titleSmall)
         SelectionContainer {
             Text(
-                text = "http://127.0.0.1:${PortalServer.PORT}/admin\nToken: ${app.server.settings.adminToken}",
+                text = adminHint,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -244,6 +257,13 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
                 hotspotText = "Hotspot: stopping..."
             }) { Text("Stop") }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(onClick = { activity.openWifiSettings() }) { Text("Wi-Fi settings") }
+        Text(
+            text = "Keep SynthNetGo on screen when you tap Start hotspot. The app stops the portal VPN first because many phones block the hotspot while a VPN is on.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
         Text(text = vpnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
@@ -251,7 +271,7 @@ fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
             Button(onClick = {
                 vpnText = "Portal VPN: asking permission..."
                 activity.requestVpnStart()
-                vpnText = "Portal VPN: starting (allow the connection prompt)"
+                vpnText = if (PortalVpnService.active) "Portal VPN: on" else "Portal VPN: starting (allow the connection prompt)"
             }) { Text("Start portal VPN") }
             OutlinedButton(onClick = {
                 activity.stopVpn()

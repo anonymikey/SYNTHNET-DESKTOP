@@ -54,6 +54,43 @@ class SettingsStore(context: Context) {
         get() = prefs.getString("otsBase", "https://sms.ots.co.ke/api/v3") ?: "https://sms.ots.co.ke/api/v3"
         set(value) { prefs.edit().putString("otsBase", value).apply() }
 
+    val hasAdminPassword: Boolean
+        get() = !prefs.getString("adminPasswordHash", null).isNullOrBlank() &&
+            !prefs.getString("adminPasswordSalt", null).isNullOrBlank()
+
+    fun setAdminPassword(password: String) {
+        val salt = ByteArray(16)
+        SecureRandom().nextBytes(salt)
+        val hash = pbkdf2(password, salt, 120_000, 256)
+        prefs.edit()
+            .putString("adminPasswordSalt", salt.joinToString("") { "%02x".format(it) })
+            .putString("adminPasswordHash", hash.joinToString("") { "%02x".format(it) })
+            .apply()
+    }
+
+    fun verifyAdminPassword(password: String): Boolean {
+        if (!hasAdminPassword) return false
+        val salt = unhex(prefs.getString("adminPasswordSalt", "") ?: "") ?: return false
+        val expected = unhex(prefs.getString("adminPasswordHash", "") ?: "") ?: return false
+        val actual = pbkdf2(password, salt, 120_000, 256)
+        return java.security.MessageDigest.isEqual(actual, expected)
+    }
+
+    private fun pbkdf2(password: String, salt: ByteArray, iterations: Int, bits: Int): ByteArray {
+        val spec = javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, iterations, bits)
+        val skf = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        return skf.generateSecret(spec).encoded
+    }
+
+    private fun unhex(hex: String): ByteArray? {
+        if (hex.isEmpty() || hex.length % 2 != 0) return null
+        return try {
+            ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     var hotspotSsid: String
         get() = prefs.getString("hotspotSsid", "SynthNetGo") ?: "SynthNetGo"
         set(value) { prefs.edit().putString("hotspotSsid", value).apply() }

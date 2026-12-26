@@ -4,6 +4,7 @@
   (() => { const m = /[#&]t=([^&]+)/.exec(location.hash); if (m) { sessionStorage.setItem('synthnetAdmin', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); } })();
   let token = sessionStorage.getItem('synthnetAdmin') || '';
   let timers = [];
+  let setupMode = false;
 
   async function api(path, opts = {}) {
     const r = await fetch('/api/admin' + path, {
@@ -25,7 +26,7 @@
   function lock(msg) {
     token = ''; sessionStorage.removeItem('synthnetAdmin'); timers.forEach(clearInterval); timers = [];
     SynthAdmin.onLock.forEach((fn) => { try { fn(); } catch {} });
-    $('app').classList.add('hidden'); $('gate').classList.remove('hidden'); $('gateMsg').textContent = msg || '';
+    refreshGate(msg || '');
   }
   const dur = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'd ' : '') + h + 'h ' + m + 'm'; };
   const badge = (text, color) => el('span', `rounded-full px-2 py-0.5 text-xs font-semibold ${color}`, text);
@@ -570,12 +571,13 @@
 
   $('adminTokenForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const nextToken = $('newAdminToken').value;
+    const current = $('currentAdminToken').value;
+    const next = $('newAdminToken').value;
     const confirmation = $('confirmAdminToken').value;
     const message = $('adminTokenMsg');
-    if (nextToken !== confirmation) {
+    if (next !== confirmation) {
       message.className = 'text-sm min-h-[1.25rem] text-rose-400';
-      message.textContent = 'The passwords do not match.';
+      message.textContent = 'The new passwords do not match.';
       return;
     }
     const button = $('adminTokenSaveBtn');
@@ -583,9 +585,8 @@
     message.className = 'text-sm min-h-[1.25rem] text-slate-400';
     message.textContent = 'Saving…';
     try {
-      await api('/security/admin-token', { method: 'POST', body: { newToken: nextToken } });
-      token = nextToken;
-      sessionStorage.setItem('synthnetAdmin', token);
+      await api('/security/password', { method: 'POST', body: { currentPassword: current, newPassword: next } });
+      $('currentAdminToken').value = '';
       $('newAdminToken').value = '';
       $('confirmAdminToken').value = '';
       message.className = 'text-sm min-h-[1.25rem] text-emerald-400';
@@ -611,16 +612,63 @@
     timers.push(setInterval(() => { if (!document.hidden) loadPayments().catch(() => {}); }, 15000));
     timers.push(setInterval(() => { if (!document.hidden) loadUpdateStatus().catch(() => {}); }, 60000));
   }
+  async function refreshGate(message) {
+    $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
+    $('gateMsg').textContent = message || '';
+    let d = {};
+    try {
+      const r = await fetch('/api/admin-auth/status', { headers: { 'x-admin-token': token } });
+      d = await r.json();
+    } catch (e) { d = {}; }
+    setupMode = !d.passwordSet;
+    $('tokenConfirm').classList.toggle('hidden', !setupMode);
+    $('tokenConfirm').required = setupMode;
+    $('tokenInput').value = '';
+    $('tokenInput').placeholder = setupMode ? 'Create admin password (8+ characters)' : 'Admin password';
+    $('tokenBtn').textContent = setupMode ? 'Create password' : 'Unlock';
+    document.querySelector('#gate h1').textContent = setupMode ? 'Create your admin password' : 'SYNTHNET Admin';
+    $('gateIntro').textContent = setupMode
+      ? 'Welcome. This is the first time. Create a password for the admin dashboard on this phone. You will use it each time you open the dashboard, and you can change it later in Security.'
+      : 'Enter your admin password to open the dashboard on this phone.';
+    if (d.authenticated) { $('gateMsg').textContent = ''; await start(); }
+  }
   $('tokenBtn').onclick = async () => {
     const button = $('tokenBtn');
-    token = $('tokenInput').value.trim();
-    sessionStorage.setItem('synthnetAdmin', token);
+    const password = $('tokenInput').value;
+    const message = $('gateMsg');
+    if (setupMode) {
+      if (password.length < 8) { message.textContent = 'Use at least 8 characters.'; return; }
+      if (password !== $('tokenConfirm').value) { message.textContent = 'The passwords do not match.'; return; }
+    } else if (!password) { message.textContent = 'Enter your admin password.'; return; }
     button.disabled = true;
-    button.textContent = 'Checking…';
-    try { await start(); }
-    finally { button.disabled = false; button.textContent = 'Unlock'; }
+    button.textContent = setupMode ? 'Creating…' : 'Checking…';
+    message.textContent = '';
+    try {
+      const r = await fetch('/api/admin-auth/' + (setupMode ? 'setup' : 'login'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        message.textContent = d.error || 'Could not unlock. Try again.';
+        if (d.needSetup) await refreshGate(message.textContent);
+        return;
+      }
+      token = d.token;
+      sessionStorage.setItem('synthnetAdmin', token);
+      $('tokenInput').value = ''; $('tokenConfirm').value = '';
+      await start();
+    } catch (e) {
+      message.textContent = e.message || 'Could not reach the admin server.';
+    } finally {
+      button.disabled = false;
+      button.textContent = setupMode ? 'Create password' : 'Unlock';
+    }
   };
   $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('tokenBtn').click(); });
-  $('lockBtn').onclick = () => lock();
-  if (token) start();
+  $('tokenConfirm').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('tokenBtn').click(); });
+  $('lockBtn').onclick = () => {
+    fetch('/api/admin-auth/logout', { method: 'POST', headers: { 'x-admin-token': token } }).catch(() => {});
+    lock();
+  };
+  refreshGate('');
 })();

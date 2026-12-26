@@ -84,6 +84,7 @@ class PortalServer(private val context: Context) {
     private val webDir = File(context.filesDir, "web")
     private var server: ApplicationEngine? = null
     private val throttles = ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val adminSessions = ConcurrentHashMap<String, Long>()
     private val reconnectPending = ConcurrentHashMap<String, ReconnectCode>()
     private val reconnectSends = ConcurrentHashMap<String, MutableList<Long>>()
     private val random = SecureRandom()
@@ -437,7 +438,58 @@ class PortalServer(private val context: Context) {
                 }
             }
 
-            // ---------- admin API (local only + token) ----------
+            // ---------- admin password setup and login (local only) ----------
+            route("/api/admin-auth") {
+                get("/status") {
+                    if (!localOnly(call)) return@get
+                    val given = call.request.header("x-admin-token") ?: ""
+                    call.respond(buildJsonObject {
+                        put("passwordSet", settings.hasAdminPassword)
+                        put("authenticated", adminSessionValid(given))
+                    })
+                }
+                post("/setup") {
+                    if (!localOnly(call)) return@post
+                    if (settings.hasAdminPassword) {
+                        call.respond(HttpStatusCode.Conflict, buildJsonObject { put("error", "An admin password is already set. Unlock with it.") })
+                        return@post
+                    }
+                    val password = call.bodyObject().str("password") ?: ""
+                    if (!validAdminPassword(password)) {
+                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", adminPasswordRule) })
+                        return@post
+                    }
+                    settings.setAdminPassword(password)
+                    adminSessions.clear()
+                    call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()) })
+                }
+                post("/login") {
+                    if (!localOnly(call)) return@post
+                    val remote = call.request.local.remoteHost
+                    if (throttled("adminlogin:$remote", 6)) {
+                        call.respond(HttpStatusCode.TooManyRequests, buildJsonObject { put("error", "Too many attempts. Wait a minute.") })
+                        return@post
+                    }
+                    if (!settings.hasAdminPassword) {
+                        call.respond(HttpStatusCode.Conflict, buildJsonObject { put("needSetup", true); put("error", "Create an admin password first.") })
+                        return@post
+                    }
+                    val password = call.bodyObject().str("password") ?: ""
+                    if (!settings.verifyAdminPassword(password)) {
+                        call.respond(HttpStatusCode.Unauthorized, buildJsonObject { put("error", "Wrong password.") })
+                        return@post
+                    }
+                    call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()) })
+                }
+                post("/logout") {
+                    if (!localOnly(call)) return@post
+                    val given = call.request.header("x-admin-token") ?: ""
+                    adminSessions.remove(given)
+                    call.respond(buildJsonObject { put("ok", true) })
+                }
+            }
+
+            // ---------- admin API (local only + login session) ----------
             route("/api/admin") {
                 intercept(ApplicationCallPipeline.Plugins) {
                     if (!adminAllowed(call, requireToken = true)) finish()
@@ -595,7 +647,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.4")
+                        put("currentVersion", "0.0.5")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -1057,13 +1109,21 @@ class PortalServer(private val context: Context) {
                     }
                 }
 
-                post("/security/admin-token") {
-                    val next = call.bodyObject().str("newToken") ?: ""
-                    if (next.length < 12 || next.length > 128 || next != next.trim() || !Regex("^[\\x20-\\x7E]{12,128}$").matches(next) || next.contains('"') || next.contains('\\')) {
-                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Use 12-128 characters. Quotes, backslashes, and leading/trailing spaces are not allowed.") })
+                post("/security/password") {
+                    val body = call.bodyObject()
+                    val current = body.str("currentPassword") ?: ""
+                    val next = body.str("newPassword") ?: ""
+                    if (!settings.verifyAdminPassword(current)) {
+                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Current password is not correct.") })
                         return@post
                     }
-                    settings.adminToken = next
+                    if (!validAdminPassword(next)) {
+                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", adminPasswordRule) })
+                        return@post
+                    }
+                    settings.setAdminPassword(next)
+                    val keep = call.request.header("x-admin-token") ?: ""
+                    adminSessions.keys.retainAll(setOf(keep))
                     call.respond(buildJsonObject { put("ok", true) })
                 }
             }
@@ -1313,7 +1373,32 @@ class PortalServer(private val context: Context) {
         call.respond(JsonObject(out))
     }
 
-    private suspend fun adminAllowed(call: ApplicationCall, requireToken: Boolean): Boolean {
+    private val adminPasswordRule = "Use 8-128 characters. Quotes, backslashes, and leading/trailing spaces are not allowed."
+
+    private fun validAdminPassword(password: String): Boolean =
+        password.length in 8..128 && password == password.trim() &&
+            Regex("^[\\x20-\\x7E]+$").matches(password) &&
+            !password.contains('"') && !password.contains('\\')
+
+    private fun newAdminSession(): String {
+        val b = ByteArray(32)
+        random.nextBytes(b)
+        val token = b.joinToString("") { "%02x".format(it) }
+        adminSessions[token] = System.currentTimeMillis() + 12 * 60 * 60_000L
+        return token
+    }
+
+    private fun adminSessionValid(token: String): Boolean {
+        if (token.isEmpty()) return false
+        val exp = adminSessions[token] ?: return false
+        if (exp < System.currentTimeMillis()) {
+            adminSessions.remove(token)
+            return false
+        }
+        return true
+    }
+
+    private suspend fun localOnly(call: ApplicationCall): Boolean {
         val forwarded = call.request.header("X-Forwarded-For") ?: call.request.header("CF-Connecting-IP") ?: call.request.header("X-Real-IP")
         val remote = call.request.local.remoteHost.removePrefix("::ffff:")
         val local = remote == "127.0.0.1" || remote == "::1" || remote == "localhost"
@@ -1321,11 +1406,15 @@ class PortalServer(private val context: Context) {
             call.respond(HttpStatusCode.Forbidden, buildJsonObject { put("error", "Admin is only available from this phone.") })
             return false
         }
+        return true
+    }
+
+    private suspend fun adminAllowed(call: ApplicationCall, requireToken: Boolean): Boolean {
+        if (!localOnly(call)) return false
         if (!requireToken) return true
         val given = call.request.header("x-admin-token") ?: ""
-        val expected = settings.adminToken
-        if (given.isEmpty() || !MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())) {
-            call.respond(HttpStatusCode.Unauthorized, buildJsonObject { put("error", "Invalid admin token.") })
+        if (!adminSessionValid(given)) {
+            call.respond(HttpStatusCode.Unauthorized, buildJsonObject { put("error", "Admin session expired. Enter your password again.") })
             return false
         }
         return true
