@@ -142,6 +142,16 @@ body { background: radial-gradient(ellipse at 74% -8%, rgba(27, 97, 151, .20), t
 .desktop-action-msg { min-height: 1rem; margin: 10px 0 0; font-size: 11px; color: var(--sn-muted); }
 .desktop-action-msg.is-error { color: #ffb3bd; }
 
+/* Mobile app mode: desktop-only chrome hidden; tighter spacing */
+body.synth-mobile-app .dashboard-rail-footer { display: none; }
+body.synth-mobile-app #app:not(.hidden) { padding-left: 10px; padding-right: 10px; }
+
+/* Mobile-first: stack dense grids on very small screens */
+@media (max-width: 420px) {
+  #app .grid-cols-2, #app .grid-cols-3 { grid-template-columns: 1fr !important; }
+  #app input, #app select, #app textarea { font-size: 16px; }
+}
+
 /* Tour v3 spotlight, progress dots and keyboard hint */
 .tour-card:focus { outline: none; }
 .tour-spotlight { position: fixed; z-index: 95; pointer-events: none; border: 2px solid rgba(69, 214, 208, .95); border-radius: 18px; box-shadow: 0 0 0 1px rgba(69, 214, 208, .35), 0 0 28px rgba(69, 214, 208, .38), inset 0 0 18px rgba(69, 214, 208, .08); transition: top .28s ease, left .28s ease, width .28s ease, height .28s ease; }

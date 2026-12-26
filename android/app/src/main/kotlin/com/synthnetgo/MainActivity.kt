@@ -113,15 +113,12 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             // The server still starts from Application.onCreate.
         }
-        setContent {
-            SynthNetGoTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HomeScreen(app, this)
-                }
-            }
+        // SynthNetGo opens the admin dashboard directly. Device controls (hotspot, VPN, Wi-Fi)
+        // now live inside the admin dashboard.
+        if (savedInstanceState == null) {
+            if (intent?.action == ACTION_OPEN_ADMIN) handleAdminIntent(intent) else openAdmin()
         }
-        // Long-press app shortcut: open the admin screen directly.
-        if (savedInstanceState == null) handleAdminIntent(intent)
+        finish()
     }
 
     companion object {

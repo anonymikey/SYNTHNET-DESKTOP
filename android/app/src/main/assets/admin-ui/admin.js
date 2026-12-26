@@ -603,6 +603,54 @@
     }
   });
 
+  /* ---------- Recovery code regeneration ---------- */
+  (function initRecoveryRegenerate() {
+    const button = $('recoveryRegenerateBtn');
+    if (!button) return;
+    button.addEventListener('click', async () => {
+      const message = $('recoveryRegenerateMsg');
+      button.disabled = true;
+      message.className = 'text-sm min-h-[1.25rem] text-slate-400';
+      message.textContent = 'Generating…';
+      try {
+        const d = await api('/security/recovery/regenerate', { method: 'POST', body: {} });
+        $('recoveryRegeneratedCode').textContent = d.recoveryCode;
+        $('recoveryRegeneratedBox').classList.remove('hidden');
+        message.className = 'text-sm min-h-[1.25rem] text-emerald-400';
+        message.textContent = 'New recovery code created. Save it now.';
+        $('recoveryRegeneratedCopy').onclick = () => {
+          try { navigator.clipboard.writeText(d.recoveryCode); } catch (e) {}
+        };
+      } catch (e) {
+        message.className = 'text-sm min-h-[1.25rem] text-rose-400';
+        message.textContent = e.message || 'Could not generate.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+
+  /* ---------- Mobile app mode: hide desktop-only controls ---------- */
+  (function initMobileMode() {
+    if (!window.SynthNative) return;
+    const desktop = $('desktopSection');
+    if (desktop) desktop.classList.add('hidden');
+    document.body.classList.add('synth-mobile-app');
+  })();
+
+  /* ---------- Device controls (mobile) ---------- */
+  (function initDeviceControls() {
+    const native = window.SynthNative;
+    const section = $('deviceSection');
+    if (!native || !section) { if (section) section.classList.add('hidden'); return; }
+    function refreshVpn() { $('vpnState').textContent = native.isVpnActive() ? 'on' : 'off'; }
+    refreshVpn();
+    $('vpnStartBtn').onclick = () => { native.startVpn(); setTimeout(refreshVpn, 1200); $('deviceMsg').textContent = 'Starting portal VPN…'; };
+    $('vpnStopBtn').onclick = () => { native.stopVpn(); setTimeout(refreshVpn, 500); $('deviceMsg').textContent = 'Portal VPN stopped.'; };
+    $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); };
+    setInterval(refreshVpn, 5000);
+  })();
+
   /* ---------- Boot ---------- */
   async function start() {
     try { await api('/clients'); } catch (e) { return lock(e.message); }
@@ -619,6 +667,7 @@
   async function refreshGate(message) {
     $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
     $('gateMsg').textContent = message || '';
+    $('forgotBox').classList.add('hidden'); $('recoveryBox').classList.add('hidden'); $('gateCard').classList.remove('hidden');
     let d = {};
     try {
       const r = await fetch('/api/admin-auth/status', { headers: { 'x-admin-token': token } });
@@ -634,6 +683,7 @@
     $('gateIntro').textContent = setupMode
       ? 'Welcome. This is the first time. Create a password for the admin dashboard on this phone. You will use it each time you open the dashboard, and you can change it later in Security.'
       : 'Enter your admin password to open the dashboard on this phone. You stay signed in on this phone for 12 hours, even after a restart.';
+    $('forgotBtn').classList.toggle('hidden', setupMode);
     if (d.authenticated) { $('gateMsg').textContent = ''; await start(); }
   }
   $('tokenBtn').onclick = async () => {
@@ -660,12 +710,55 @@
       token = d.token;
       saveSession(token);
       $('tokenInput').value = ''; $('tokenConfirm').value = '';
+      if (setupMode && d.recoveryCode) {
+        $('recoveryCodeText').textContent = d.recoveryCode;
+        $('gateCard').classList.add('hidden');
+        $('recoveryBox').classList.remove('hidden');
+        $('recoveryContinue').onclick = () => { $('recoveryBox').classList.add('hidden'); start(); };
+        return;
+      }
       await start();
     } catch (e) {
       message.textContent = e.message || 'Could not reach the admin server.';
     } finally {
       button.disabled = false;
       button.textContent = setupMode ? 'Create password' : 'Unlock';
+    }
+  };
+  $('forgotBtn').onclick = () => {
+    $('gateCard').classList.add('hidden');
+    $('forgotBox').classList.remove('hidden');
+    $('forgotMsg').textContent = '';
+  };
+  $('forgotBack').onclick = () => {
+    $('forgotBox').classList.add('hidden');
+    $('gateCard').classList.remove('hidden');
+  };
+  $('forgotSubmit').onclick = async () => {
+    const recoveryCode = $('recoveryCode').value.trim();
+    const newPassword = $('forgotNewPassword').value;
+    const confirmation = $('forgotConfirm').value;
+    const message = $('forgotMsg');
+    if (!recoveryCode) { message.textContent = 'Enter your recovery code.'; return; }
+    if (newPassword.length < 8) { message.textContent = 'Use at least 8 characters.'; return; }
+    if (newPassword !== confirmation) { message.textContent = 'The new passwords do not match.'; return; }
+    $('forgotSubmit').disabled = true;
+    message.textContent = 'Resetting…';
+    try {
+      const r = await fetch('/api/admin-auth/reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recoveryCode, newPassword })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { message.textContent = d.error || 'Could not reset. Try again.'; return; }
+      token = d.token;
+      saveSession(token);
+      $('recoveryCode').value = ''; $('forgotNewPassword').value = ''; $('forgotConfirm').value = '';
+      await start();
+    } catch (e) {
+      message.textContent = e.message || 'Could not reach the admin server.';
+    } finally {
+      $('forgotSubmit').disabled = false;
     }
   };
   $('tokenInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('tokenBtn').click(); });

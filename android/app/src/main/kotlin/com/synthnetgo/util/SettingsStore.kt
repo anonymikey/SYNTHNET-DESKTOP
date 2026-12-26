@@ -148,6 +148,32 @@ class SettingsStore(context: Context) {
         prefs.edit().remove("adminSessions").apply()
     }
 
+    val hasAdminRecoveryCode: Boolean
+        get() = !prefs.getString("adminRecoverySalt", null).isNullOrBlank() &&
+            !prefs.getString("adminRecoveryHash", null).isNullOrBlank()
+
+    fun setAdminRecoveryCode(code: String) {
+        val salt = ByteArray(16)
+        SecureRandom().nextBytes(salt)
+        val hash = pbkdf2(code, salt, 120_000, 256)
+        prefs.edit()
+            .putString("adminRecoverySalt", salt.joinToString("") { "%02x".format(it) })
+            .putString("adminRecoveryHash", hash.joinToString("") { "%02x".format(it) })
+            .apply()
+    }
+
+    fun verifyAdminRecoveryCode(code: String): Boolean {
+        if (!hasAdminRecoveryCode) return false
+        val salt = unhex(prefs.getString("adminRecoverySalt", "") ?: "") ?: return false
+        val expected = unhex(prefs.getString("adminRecoveryHash", "") ?: "") ?: return false
+        val actual = pbkdf2(code, salt, 120_000, 256)
+        return java.security.MessageDigest.isEqual(actual, expected)
+    }
+
+    fun clearAdminRecoveryCode() {
+        prefs.edit().remove("adminRecoverySalt").remove("adminRecoveryHash").apply()
+    }
+
     var hotspotSsid: String
         get() = prefs.getString("hotspotSsid", "SynthNetGo") ?: "SynthNetGo"
         set(value) { prefs.edit().putString("hotspotSsid", value).apply() }

@@ -42,15 +42,33 @@
   <!-- Password gate -->
   <section id="gate" class="mx-auto max-w-sm px-4 py-20 space-y-4">
     <h1 class="text-2xl font-extrabold text-center">SYNTHNET Admin</h1>
-    <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+    <div id="gateCard" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
       <p id="gateIntro" class="text-xs text-slate-400 text-center">Checking admin password settings…</p>
       <input id="tokenInput" type="password" placeholder="Admin password" autocomplete="current-password"
              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
       <input id="tokenConfirm" type="password" placeholder="Confirm password" autocomplete="new-password"
              class="hidden w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
       <button id="tokenBtn" class="w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3">Unlock</button>
+      <button id="forgotBtn" class="hidden w-full text-sm text-cyan-300 underline">Forgot password?</button>
       <p id="gateMsg" class="text-sm text-rose-400 min-h-[1.25rem] text-center"></p>
       <p class="text-xs text-slate-400 text-center">The admin page works only on this phone. Your password is stored on this phone only.</p>
+    </div>
+    <div id="forgotBox" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+      <p class="text-xs text-slate-400 text-center">Enter the recovery code you saved and choose a new password.</p>
+      <input id="recoveryCode" type="text" placeholder="Recovery code" autocomplete="off"
+             class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 font-mono focus:outline-none focus:ring-2 focus:ring-cyan-400">
+      <input id="forgotNewPassword" type="password" placeholder="New admin password" autocomplete="new-password"
+             class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+      <input id="forgotConfirm" type="password" placeholder="Confirm new password" autocomplete="new-password"
+             class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+      <button id="forgotSubmit" class="w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3">Reset password</button>
+      <button id="forgotBack" class="w-full text-sm text-slate-400 underline">Back</button>
+      <p id="forgotMsg" class="text-sm text-rose-400 min-h-[1.25rem] text-center"></p>
+    </div>
+    <div id="recoveryBox" class="hidden rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+      <p class="text-xs text-slate-400 text-center">Save this recovery code in a safe place. You need it to reset the admin password if you forget it.</p>
+      <p id="recoveryCodeText" class="text-center font-mono text-lg font-bold text-cyan-300 break-all"></p>
+      <button id="recoveryContinue" class="w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3">I saved it</button>
     </div>
   </section>
 
@@ -314,6 +332,20 @@
         <button id="adminTokenSaveBtn" type="submit" class="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">Change password</button>
       </form>
       <p id="adminTokenMsg" class="text-sm min-h-[1.25rem]"></p>
+
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <h3 class="text-sm font-semibold text-slate-300">Recovery code</h3>
+        <p class="text-xs text-slate-400">Use the recovery code to reset the admin password if you forget it. Generate a new code if you lost the old one. The new code replaces the old one.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="recoveryRegenerateBtn" type="button" class="rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950">Generate new recovery code</button>
+        </div>
+        <div id="recoveryRegeneratedBox" class="hidden rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 space-y-2">
+          <p class="text-xs text-amber-200">Save this new recovery code in a safe place. The old one no longer works.</p>
+          <p id="recoveryRegeneratedCode" class="text-center font-mono text-lg font-bold text-amber-300 break-all"></p>
+          <button id="recoveryRegeneratedCopy" type="button" class="rounded-lg bg-slate-700 px-3 py-1.5 text-xs">Copy</button>
+        </div>
+        <p id="recoveryRegenerateMsg" class="text-sm min-h-[1.25rem]"></p>
+      </div>
     </section>
 
     <!-- Outage clock credit -->
@@ -390,6 +422,18 @@
         <input id="awardNote" placeholder="Note (optional, for your own records)" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
         <button id="awardBtn" class="w-full rounded-xl bg-amber-400 text-slate-950 font-bold py-2.5">Award</button>
         <p id="awardMsg" class="text-sm min-h-[1.25rem]"></p>
+      </section>
+
+      <!-- Device controls (mobile) -->
+      <section id="deviceSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+        <h2 class="font-semibold">Device controls</h2>
+        <p class="text-xs text-slate-400">Portal VPN: <span id="vpnState" class="font-semibold">…</span></p>
+        <div class="grid grid-cols-2 gap-2 text-sm font-semibold">
+          <button id="vpnStartBtn" class="rounded-xl bg-cyan-400 text-slate-950 py-2">Start portal VPN</button>
+          <button id="vpnStopBtn" class="rounded-xl bg-rose-500 text-slate-950 py-2">Stop VPN</button>
+        </div>
+        <button id="wifiSettingsBtn" class="w-full rounded-xl bg-slate-700 text-slate-100 py-2 text-sm font-semibold">Wi-Fi settings</button>
+        <p id="deviceMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
       </section>
 
       <!-- Hotspot -->

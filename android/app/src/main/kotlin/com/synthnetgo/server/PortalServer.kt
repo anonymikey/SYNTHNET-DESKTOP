@@ -445,6 +445,7 @@ class PortalServer(private val context: Context) {
                     val given = call.request.header("x-admin-token") ?: ""
                     call.respond(buildJsonObject {
                         put("passwordSet", settings.hasAdminPassword)
+                        put("recoveryCodeSet", settings.hasAdminRecoveryCode)
                         put("authenticated", adminSessionValid(given))
                     })
                 }
@@ -462,7 +463,9 @@ class PortalServer(private val context: Context) {
                     settings.setAdminPassword(password)
                     adminSessions.clear()
                     settings.clearAdminSessions()
-                    call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()) })
+                    val recoveryCode = java.util.UUID.randomUUID().toString().replace("-", "").take(12).uppercase()
+                    settings.setAdminRecoveryCode(recoveryCode)
+                    call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()); put("recoveryCode", recoveryCode) })
                 }
                 post("/login") {
                     if (!localOnly(call)) return@post
@@ -488,6 +491,37 @@ class PortalServer(private val context: Context) {
                     adminSessions.remove(given)
                     settings.removeAdminSession(given)
                     call.respond(buildJsonObject { put("ok", true) })
+                }
+                post("/reset") {
+                    if (!localOnly(call)) return@post
+                    val remote = call.request.local.remoteHost
+                    if (throttled("adminreset:$remote", 6)) {
+                        call.respond(HttpStatusCode.TooManyRequests, buildJsonObject { put("error", "Too many attempts. Wait a minute.") })
+                        return@post
+                    }
+                    if (!settings.hasAdminPassword) {
+                        call.respond(HttpStatusCode.Conflict, buildJsonObject { put("needSetup", true); put("error", "Create an admin password first.") })
+                        return@post
+                    }
+                    val body = call.bodyObject()
+                    val recoveryCode = (body.str("recoveryCode") ?: "").trim()
+                    val newPassword = body.str("newPassword") ?: ""
+                    if (recoveryCode.isEmpty()) {
+                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Enter your recovery code.") })
+                        return@post
+                    }
+                    if (!settings.verifyAdminRecoveryCode(recoveryCode)) {
+                        call.respond(HttpStatusCode.Unauthorized, buildJsonObject { put("error", "Recovery code is not correct.") })
+                        return@post
+                    }
+                    if (!validAdminPassword(newPassword)) {
+                        call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", adminPasswordRule) })
+                        return@post
+                    }
+                    settings.setAdminPassword(newPassword)
+                    adminSessions.clear()
+                    settings.clearAdminSessions()
+                    call.respond(buildJsonObject { put("ok", true); put("token", newAdminSession()) })
                 }
             }
 
@@ -649,7 +683,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.7")
+                        put("currentVersion", "0.0.8")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -1128,6 +1162,12 @@ class PortalServer(private val context: Context) {
                     adminSessions.keys.retainAll(setOf(keep))
                     settings.keepAdminSessions(setOf(keep))
                     call.respond(buildJsonObject { put("ok", true) })
+                }
+
+                post("/security/recovery/regenerate") {
+                    val code = java.util.UUID.randomUUID().toString().replace("-", "").take(12).uppercase()
+                    settings.setAdminRecoveryCode(code)
+                    call.respond(buildJsonObject { put("ok", true); put("recoveryCode", code) })
                 }
             }
 
