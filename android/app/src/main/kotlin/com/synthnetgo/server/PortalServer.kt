@@ -649,7 +649,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.6")
+                        put("currentVersion", "0.0.7")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
