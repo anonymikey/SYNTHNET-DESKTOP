@@ -1,6 +1,7 @@
 package com.synthnetgo.server
 
 import android.content.Context
+import android.util.Log
 import com.synthnetgo.data.Brand
 import com.synthnetgo.data.Payment
 import com.synthnetgo.data.PortalPatch
@@ -37,76 +38,99 @@ class PortalServer(private val context: Context) {
     private val webDir = File(context.filesDir, "web")
     private var server: ApplicationEngine? = null
 
+    @Volatile
+    var ready: Boolean = false
+        private set
+
+    @Volatile
+    var lastError: String? = null
+        private set
+
+    @Synchronized
     fun start() {
-        LocalStore.copyAssetTree(context, "public", File(webDir, "public"))
-        LocalStore.copyAssetTree(context, "admin-ui", File(webDir, "admin-ui"))
-        SessionManager.startSweep(sessionManager)
+        if (ready) return
+        lastError = null
+        try {
+            Log.i(TAG, "Starting portal server on port $PORT")
+            LocalStore.copyAssetTree(context, "public", File(webDir, "public"))
+            LocalStore.copyAssetTree(context, "admin-ui", File(webDir, "admin-ui"))
+            SessionManager.startSweep(sessionManager)
 
-        server = embeddedServer(CIO, port = 8080, host = "0.0.0.0") {
-            install(ContentNegotiation) { json(LocalStore.json) }
-            routing {
-                get("/api/config") { call.respond(buildConfig()) }
-                get("/api/status") {
-                    val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
-                    val authed = sessionManager.isAuthed(ip)
-                    val s = sessionManager.get(ip)
-                    call.respond(buildJsonObject {
-                        put("authenticated", authed)
-                        put("expiresAt", s?.expiresAt)
-                        put("voucher", s?.let { voucherInfo(it.code) } ?: JsonNull)
-                        put("outage", buildJsonObject { put("active", false) })
-                    })
-                }
-                post("/api/login") {
-                    val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
-                    val body = try { call.receive<LoginRequest>() } catch (_: Exception) { LoginRequest() }
-                    val code = body.code?.trim().orEmpty()
-                    if (code.isEmpty()) {
-                        call.respond(HttpStatusCode.BadRequest, mapOf("ok" to false, "error" to "Enter a voucher code."))
-                        return@post
+            server = embeddedServer(CIO, port = PORT, host = "0.0.0.0") {
+                install(ContentNegotiation) { json(LocalStore.json) }
+                routing {
+                    get("/api/config") { call.respond(buildConfig()) }
+                    get("/api/status") {
+                        val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
+                        val authed = sessionManager.isAuthed(ip)
+                        val s = sessionManager.get(ip)
+                        call.respond(buildJsonObject {
+                            put("authenticated", authed)
+                            put("expiresAt", s?.expiresAt)
+                            put("voucher", s?.let { voucherInfo(it.code) } ?: JsonNull)
+                            put("outage", buildJsonObject { put("active", false) })
+                        })
                     }
-                    if (voucherRepo.findByCode(code) == null) voucherRepo.add(code, 60)
-                    val v = voucherRepo.redeem(code, ip)
-                    val minutes = v?.minutes ?: 60
-                    val expiresAt = System.currentTimeMillis() + minutes * 60_000L
-                    sessionManager.set(ip, Session(ip = ip, key = ip, code = code, expiresAt = expiresAt))
-                    call.respond(buildJsonObject {
-                        put("ok", true)
-                        put("expiresAt", expiresAt)
-                        put("code", code)
-                        put("voucher", voucherInfo(code))
-                        put("outage", buildJsonObject { put("active", false) })
-                    })
-                }
-                post("/api/logout") {
-                    val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
-                    sessionManager.remove(ip)
-                    call.respond(buildJsonObject { put("ok", true) })
-                }
-                get("/api/vouchers") { call.respond(voucherRepo.list()) }
-                post("/api/vouchers") {
-                    val body = try { call.receive<VoucherCreateRequest>() } catch (_: Exception) { VoucherCreateRequest() }
-                    val code = body.code?.trim().orEmpty().ifEmpty { "V-" + System.currentTimeMillis() }
-                    val minutes = body.minutes.takeIf { it > 0 } ?: 60
-                    val v = voucherRepo.add(code, minutes)
-                    call.respond(v)
-                }
-                get("/api/sessions") { call.respond(sessionManager.all()) }
-                get("/api/portal") { call.respond(portalRepo.portal()) }
-                post("/api/portal") {
-                    val patch = try { call.receive<PortalPatch>() } catch (_: Exception) { null }
-                    val updated = if (patch != null) portalRepo.patchPortal(patch) else portalRepo.portal()
-                    call.respond(updated)
-                }
+                    post("/api/login") {
+                        val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
+                        val body = try { call.receive<LoginRequest>() } catch (_: Exception) { LoginRequest() }
+                        val code = body.code?.trim().orEmpty()
+                        if (code.isEmpty()) {
+                            call.respond(HttpStatusCode.BadRequest, mapOf("ok" to false, "error" to "Enter a voucher code."))
+                            return@post
+                        }
+                        if (voucherRepo.findByCode(code) == null) voucherRepo.add(code, 60)
+                        val v = voucherRepo.redeem(code, ip)
+                        val minutes = v?.minutes ?: 60
+                        val expiresAt = System.currentTimeMillis() + minutes * 60_000L
+                        sessionManager.set(ip, Session(ip = ip, key = ip, code = code, expiresAt = expiresAt))
+                        call.respond(buildJsonObject {
+                            put("ok", true)
+                            put("expiresAt", expiresAt)
+                            put("code", code)
+                            put("voucher", voucherInfo(code))
+                            put("outage", buildJsonObject { put("active", false) })
+                        })
+                    }
+                    post("/api/logout") {
+                        val ip = call.request.header("X-Forwarded-For") ?: call.request.local.remoteHost
+                        sessionManager.remove(ip)
+                        call.respond(buildJsonObject { put("ok", true) })
+                    }
+                    get("/api/vouchers") { call.respond(voucherRepo.list()) }
+                    post("/api/vouchers") {
+                        val body = try { call.receive<VoucherCreateRequest>() } catch (_: Exception) { VoucherCreateRequest() }
+                        val code = body.code?.trim().orEmpty().ifEmpty { "V-" + System.currentTimeMillis() }
+                        val minutes = body.minutes.takeIf { it > 0 } ?: 60
+                        val v = voucherRepo.add(code, minutes)
+                        call.respond(v)
+                    }
+                    get("/api/sessions") { call.respond(sessionManager.all()) }
+                    get("/api/portal") { call.respond(portalRepo.portal()) }
+                    post("/api/portal") {
+                        val patch = try { call.receive<PortalPatch>() } catch (_: Exception) { null }
+                        val updated = if (patch != null) portalRepo.patchPortal(patch) else portalRepo.portal()
+                        call.respond(updated)
+                    }
 
-                staticFiles("/", File(webDir, "public"), "index.html")
-                staticFiles("/admin", File(webDir, "admin-ui"), "index.html")
+                    staticFiles("/", File(webDir, "public"), "index.html")
+                    staticFiles("/admin", File(webDir, "admin-ui"), "index.html")
+                }
             }
+            server?.start(wait = false)
+            ready = true
+            Log.i(TAG, "Portal server started on port $PORT")
+        } catch (t: Throwable) {
+            lastError = t.toString() + "\n" + t.stackTraceToString().take(1200)
+            ready = false
+            Log.e(TAG, "Portal server failed to start", t)
         }
-        server?.start(wait = false)
     }
 
-    fun stop() { server?.stop(1000, 2000) }
+    fun stop() {
+        try { server?.stop(1000, 2000) } catch (_: Exception) { }
+        ready = false
+    }
 
     private fun buildConfig(): ConfigResponse {
         val p = portalRepo.portal()
@@ -142,7 +166,7 @@ class PortalServer(private val context: Context) {
                 animations = p.theme?.let { (it as? JsonObject)?.get("animations")?.toString()?.trim('"') != "false" } ?: true,
                 customBackground = false
             ),
-            portalUrl = "http://localhost:8080"
+            portalUrl = "http://localhost:$PORT"
         )
     }
 
@@ -172,6 +196,11 @@ class PortalServer(private val context: Context) {
                 put("subtitle", "Welcome to {brand}.")
             })
         }
+    }
+
+    companion object {
+        const val PORT = 8080
+        private const val TAG = "SynthNetGo"
     }
 }
 

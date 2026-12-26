@@ -6,10 +6,23 @@ import com.synthnetgo.server.PortalServer
 class SynthNetGoApp : Application() {
     lateinit var server: PortalServer
         private set
+    private var serverThread: Thread? = null
+        private set
 
     override fun onCreate() {
         super.onCreate()
         server = PortalServer(this)
-        Thread { server.start() }.apply { isDaemon = true; start() }
+        startServer()
+    }
+
+    @Synchronized
+    fun startServer() {
+        if (server.ready) return
+        if (serverThread?.isAlive == true) return
+        serverThread = Thread { server.start() }.apply {
+            name = "synthnetgo-server"
+            isDaemon = true
+            start()
+        }
     }
 }
