@@ -1,11 +1,17 @@
 package com.synthnetgo
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +22,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.synthnetgo.server.PortalServer
+import com.synthnetgo.service.PortalVpnService
 import com.synthnetgo.ui.theme.SynthNetGoTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,6 +45,65 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class MainActivity : ComponentActivity() {
+    private var vpnConsent = false
+    private var pendingVoluntaryHotspot = false
+
+    private val vpnPrepareLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            PortalVpnService.start(this)
+            vpnConsent = true
+        }
+    }
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        val allGranted = grants.values.all { it }
+        if (allGranted) {
+            pendingVoluntaryHotspot = true
+            startHotspotIfPending()
+        }
+    }
+
+    private fun neededHotspotPermissions(): Array<String> {
+        val list = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) list.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        list.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        list.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        return list.toTypedArray()
+    }
+
+    private fun hasHotspotPermissions(): Boolean =
+        neededHotspotPermissions().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun startHotspotIfPending() {
+        if (!pendingVoluntaryHotspot) return
+        pendingVoluntaryHotspot = false
+        Thread {
+            (application as SynthNetGoApp).server.hotspot.start()
+        }.start()
+    }
+
+    fun requestHotspotStart() {
+        if (hasHotspotPermissions()) {
+            pendingVoluntaryHotspot = true
+            startHotspotIfPending()
+        } else {
+            permissionLauncher.launch(neededHotspotPermissions())
+        }
+    }
+
+    fun requestVpnStart() {
+        val prepared: Intent? = VpnService.prepare(this)
+        if (prepared != null) vpnPrepareLauncher.launch(prepared) else {
+            PortalVpnService.start(this)
+            vpnConsent = true
+        }
+    }
+
+    fun stopVpn() {
+        PortalVpnService.stop(this)
+        vpnConsent = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as SynthNetGoApp
@@ -47,10 +115,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             SynthNetGoTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    HomeScreen(app)
+                    HomeScreen(app, this)
                 }
             }
         }
+    }
+
+    fun stopHotspot() {
+        Thread { (application as SynthNetGoApp).server.hotspot.stop() }.start()
     }
 }
 
@@ -73,10 +145,12 @@ private fun fetchConfig(): String {
 }
 
 @Composable
-fun HomeScreen(app: SynthNetGoApp) {
+fun HomeScreen(app: SynthNetGoApp, activity: MainActivity) {
     var serverText by remember { mutableStateOf("Starting server...") }
     var configText by remember { mutableStateOf("Checking /api/config ...") }
     var attempt by remember { mutableIntStateOf(0) }
+    var hotspotText by remember { mutableStateOf("Hotspot: not started") }
+    var vpnText by remember { mutableStateOf("Portal VPN: off") }
 
     LaunchedEffect(attempt) {
         serverText = "Starting server..."
@@ -101,6 +175,19 @@ fun HomeScreen(app: SynthNetGoApp) {
         configText = result.second
         if (!app.server.ready && app.server.lastError == null) {
             serverText = "Server still starting... Tap Retry to start it again."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val hs = withContext(Dispatchers.IO) { app.server.hotspot.status() }
+            val active = hs["active"]?.toString() == "true"
+            hotspotText = if (active) {
+                "Hotspot: on · SSID ${hs["ssid"]?.toString()?.trim('"') ?: "?"} · password ${hs["password"]?.toString()?.trim('"') ?: "?"}"
+            } else {
+                "Hotspot: off · ${hs["message"]?.toString()?.trim('"') ?: ""}"
+            }
+            kotlinx.coroutines.delay(3000)
         }
     }
 
@@ -134,5 +221,47 @@ fun HomeScreen(app: SynthNetGoApp) {
         }) {
             Text(text = if (app.server.ready) "Check again" else "Retry")
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = "Admin dashboard", style = MaterialTheme.typography.titleSmall)
+        SelectionContainer {
+            Text(
+                text = "http://127.0.0.1:${PortalServer.PORT}/admin\nToken: ${app.server.settings.adminToken}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = hotspotText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                hotspotText = "Hotspot: starting..."
+                activity.requestHotspotStart()
+            }) { Text("Start hotspot") }
+            OutlinedButton(onClick = {
+                activity.stopHotspot()
+                hotspotText = "Hotspot: stopping..."
+            }) { Text("Stop") }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = vpnText, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                vpnText = "Portal VPN: asking permission..."
+                activity.requestVpnStart()
+                vpnText = "Portal VPN: starting (allow the connection prompt)"
+            }) { Text("Start portal VPN") }
+            OutlinedButton(onClick = {
+                activity.stopVpn()
+                vpnText = "Portal VPN: off"
+            }) { Text("Stop") }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Open http://127.0.0.1:${PortalServer.PORT}/login in Chrome to test the portal.",
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
