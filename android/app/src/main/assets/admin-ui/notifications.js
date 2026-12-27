@@ -7,12 +7,12 @@
   const BASE_TITLE = document.title;
   const LEVEL = { info: { dot: 'bg-cyan-400', bar: 'border-cyan-400/60', txt: 'text-cyan-300' }, success: { dot: 'bg-emerald-400', bar: 'border-emerald-400/70', txt: 'text-emerald-300' },
     warning: { dot: 'bg-amber-400', bar: 'border-amber-400/70', txt: 'text-amber-300' }, critical: { dot: 'bg-rose-400', bar: 'border-rose-400/80', txt: 'text-rose-300' } };
-  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', admin: null, system: null, updates: 'updatesSection' };
+  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', admin: null, system: null };
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 
   let items = [], counts = { unread: 0, unseen: 0, latestRev: 0, topLevel: 'info', byCategory: {} }, cats = [], muted = [], timer = null;
   let open = false, view = { category: null, unread: false }, hasMore = false, booted = false, lastRev = 0;
-  let soundOn = store('synthnet:bellSound') !== '0', desktopOn = store('synthnet:bellDesktop') === '1';
+  let soundOn = store('synthnet:bellSound') !== '0';
 
   /* ---------- time (Nairobi, UTC+3, no DST) ---------- */
   const eatParts = (ms) => { const d = new Date(ms + 3 * 3600e3); return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes() }; };
@@ -141,7 +141,7 @@
   };
   $('bellClearRead').onclick = () => clearIt('read'); $('bellClearAll').onclick = () => clearIt('all');
 
-  /* ---------- polling, toasts, desktop alerts ---------- */
+  /* ---------- polling and toasts ---------- */
   function showToast(x) {
     const box = $('bellToasts'), lv = LEVEL[x.level] || LEVEL.info;
     while (box.children.length >= 3) box.firstChild.remove();
@@ -152,10 +152,6 @@
     t.onclick = () => { t.remove(); openPanel(); };
     box.append(t); setTimeout(() => t.remove(), 7000);
   }
-  function desktopAlert(x) {
-    if (!desktopOn || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
-    try { const n = new Notification(x.title, { body: x.message || '', tag: 'synthnet-' + x.id, silent: true }); n.onclick = () => { window.focus(); openPanel(); n.close(); }; } catch { /* some shells block it */ }
-  }
   async function poll() {
     try {
       const d = await api('/notifications/poll?since=' + lastRev);
@@ -164,7 +160,7 @@
       lastRev = Math.max(lastRev, counts.latestRev);
       if (booted && fresh.length) {
         const top = fresh.reduce((t, x) => (['info', 'success', 'warning', 'critical'].indexOf(x.level) > ['info', 'success', 'warning', 'critical'].indexOf(t) ? x.level : t), 'info');
-        chime(top); fresh.slice(0, 3).forEach((x) => { if (!open) showToast(x); desktopAlert(x); });
+        chime(top); fresh.slice(0, 3).forEach((x) => { if (!open) showToast(x); });
         if (fresh.length > 3 && !open) showToast({ level: 'info', category: 'system', title: `${fresh.length - 3} more new notifications`, message: 'Open the bell to see them all.' });
         if (open) { api('/notifications/seen', { method: 'POST' }).then((r) => { counts = r.counts; paintBell(); }).catch(() => {}); }
       }
@@ -191,15 +187,6 @@
 
   $('bellSound').checked = soundOn;
   $('bellSound').onchange = (e) => { soundOn = e.target.checked; store('synthnet:bellSound', soundOn ? '1' : '0'); if (soundOn) { const c = audio(); if (c && c.state === 'suspended') c.resume(); setTimeout(() => chime('success'), 150); } };
-  $('bellDesktop').checked = desktopOn && 'Notification' in window && Notification.permission === 'granted';
-  $('bellDesktop').onchange = async (e) => {
-    if (!e.target.checked) { desktopOn = false; store('synthnet:bellDesktop', '0'); return; }
-    if (!('Notification' in window)) { e.target.checked = false; return toast('This window cannot show desktop alerts.'); }
-    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-    desktopOn = perm === 'granted'; e.target.checked = desktopOn; store('synthnet:bellDesktop', desktopOn ? '1' : '0');
-    if (!desktopOn) toast('Desktop alerts were blocked in the browser settings.');
-  };
-
   /* ---------- lifecycle ---------- */
   const boot = async () => {
     booted = false; items = []; lastRev = 0;

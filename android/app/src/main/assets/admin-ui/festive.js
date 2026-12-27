@@ -419,16 +419,7 @@
     api.show(season, { preview: !!(forced && forced.preview) });
   }
 
-  function waitForTour() {
-    var tries = 0;
-    (function check() {
-      var tour = document.getElementById('tourOverlay');
-      if (tour && !tour.classList.contains('hidden') && tries < 900) { tries++; setTimeout(check, 800); return; }
-      boot();
-    })();
-  }
-
-  function onStart() { setTimeout(waitForTour, 1100); }
+  function onStart() { setTimeout(boot, 1100); }
 
   if (typeof document !== 'undefined') {
     /* The dashboard can finish unlocking before this script loads (local API is fast), so run now if it is

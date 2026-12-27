@@ -25,8 +25,21 @@
     return d;
   }
 
-  const SynthAdmin = window.SynthAdmin = { api: (...a) => api(...a), $, el, badge: (...a) => badge(...a), toast: (m) => toast(m), say: (...a) => say2(...a), onStart: [], onLock: [] };
+  const SynthAdmin = window.SynthAdmin = { api: (...a) => api(...a), $, el, badge: (...a) => badge(...a), toast: (m) => toast(m), copy: (t) => copyText(t), say: (...a) => say2(...a), onStart: [], onLock: [] };
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 4000); }
+  async function copyText(text) {
+    try {
+      const n = window.SynthNative;
+      if (n && n.copyToClipboard && n.copyToClipboard(String(text))) return true;
+    } catch {}
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; } } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
   function lock(msg) {
     token = ''; clearSession(); timers.forEach(clearInterval); timers = [];
     SynthAdmin.onLock.forEach((fn) => { try { fn(); } catch {} });
@@ -137,7 +150,7 @@
       $('vText').value = d.codes.join('\n'); $('vOut').classList.remove('hidden'); toast(`Saved ${d.codes.length} voucher(s)` + (d.smsQueued ? ' and queued the SMS' : '')); if (d.smsQueued) $('vPhone').value = ''; loadVouchers();
     } catch (e) { toast(e.message); } finally { $('vBtn').disabled = false; }
   };
-  $('vCopy').onclick = async () => { try { await navigator.clipboard.writeText($('vText').value); toast('Copied'); } catch { $('vText').select(); toast('Press Ctrl+C to copy'); } };
+  $('vCopy').onclick = async () => { const ok = await copyText($('vText').value); if (ok) toast('Copied'); else { $('vText').select(); toast('Select the codes and copy them.'); } };
 
   $('awardBtn').onclick = async () => {
     const target = $('awardTarget').value.trim();
@@ -164,8 +177,7 @@
     $('festiveCopy').onclick = async () => {
       const status = $('festiveMessageStatus');
       try {
-        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(festiveInput.value);
-        else { festiveInput.focus(); festiveInput.select(); if (!document.execCommand('copy')) throw new Error('copy_unavailable'); }
+        if (!(await copyText(festiveInput.value))) throw new Error('copy_unavailable');
         status.textContent = 'Copied. Personalize it for your poster or message.';
       } catch { status.textContent = 'Copy was not available. Select the text and copy it manually.'; }
     };
@@ -177,147 +189,18 @@
     };
   }
 
-  /* ---------- First-run operator tour (v3) ---------- */
-  const tourCard = $('tourCard');
-  const tourOverlay = $('tourOverlay');
-  const tourSpotlight = $('tourSpotlight');
-  const tourDots = $('tourDots');
-  const TOUR_COMPLETION_KEY = 'synthnetAdminTour.v3';
-  // Keep the callout and spotlight above both the dimming layer and the highlighted dashboard target.
-  if (tourCard) { if (tourCard.parentElement !== document.body) document.body.appendChild(tourCard); tourCard.classList.add('hidden'); }
-  if (tourSpotlight) { if (tourSpotlight.parentElement !== document.body) document.body.appendChild(tourSpotlight); tourSpotlight.classList.add('hidden'); }
-  const tourSteps = [
-    { target: '#networkStatusSection', title: 'Start with the gate', text: 'Confirm Hotspot and Internet gate are ON before customers connect. If the gate is unavailable, SYNTHNET keeps the hotspot stopped to prevent free internet leaks.' },
-    { target: '#operatorAccountCard', title: 'Link your operator account', text: 'Link this desktop to your SYNTHNET operator account here. Check managed access, open your account page, or unlink this computer. Account buttons stay off in a normal browser; use the desktop app for them.' },
-    { target: '#desktopMenus', title: 'Your desktop menus live here', text: 'File, View and Help now sit inside the dashboard under Desktop controls. The old top menu bar is still there: press Alt to show it on Windows.' },
-    { target: '#clientsSection', title: 'Watch connected devices', text: 'This is where you see phones, TVs and laptops, their package state, time remaining, and the controls to revoke or award access.' },
-    { target: '#paymentsSection', title: 'Connect your own payments', text: 'Configure your own Courtney Tech credentials from Desktop controls > File > Edit settings (.env), restart, then test the connection here. Never share the API key or secret.' },
-    { target: '#smsSection', title: 'Add optional SMS', text: 'Use your own SMS.OTS token and approved sender ID in the SMS Connection panel. Save and test with your own number; the token is never displayed. Manage opt-outs in Do not message.' },
-    { target: '#festiveMessagesSection', title: 'Share a festive connection message', text: 'Personalize a holiday greeting or offer for a poster, or prefill the existing SMS broadcast. Replace bracketed offer prompts and review recipients; nothing sends until you confirm in the broadcast composer.' },
-    { target: '#portalThemeSection', title: 'Style the customer portal', text: 'Choose the Christmas or New Year appearance manually, or assign holiday dates in Automatic mode. Preview the portal and save your choice.' },
-    { target: '#updatesSection', title: 'Protect local data during upgrades', text: 'Before a newer app version starts, SYNTHNET attempts an encrypted local recovery snapshot. Make one or restore one from File in Desktop controls. Snapshots are tied to the same Windows user profile.' },
-    { target: '#hotspotSection', title: 'Recover from Windows hotspot delays', text: 'After Windows Update, reconnect the uplink, wait briefly, and use Start hotspot again. Check the Windows tethering status and internet-gate message; never bypass a gate failure.' },
-    { target: '#helpSection', title: 'Read the desktop policy and FAQs', text: 'The in-app privacy policy and operator agreement are drafts for owner and legal review, not a recorded acceptance. The FAQ covers local data, recovery, desktop controls, hotspot startup, festive messages, and this replayable tour.' },
-    { target: '#bellBtn', title: 'Stay informed', text: 'The notification bell records important payment, device, outage, gate and update events. Use Replay tour beside the bell to see this tour again.' }
-  ];
-  let tourIndex = 0;
-  let tourActive = false;
-  let tourPositionTimers = [];
-  let welcomeTimer = null;
-  const prefersReducedMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-  function showAdminWelcome() {
-    const welcome = $('adminWelcome'); if (!welcome) return;
-    clearTimeout(welcomeTimer); welcome.classList.remove('hidden', 'welcome-leaving');
-    welcomeTimer = setTimeout(() => { welcome.classList.add('welcome-leaving'); setTimeout(() => { welcome.classList.add('hidden'); welcome.classList.remove('welcome-leaving'); }, 260); }, 5200);
-  }
-  function finishTour() {
-    tourOverlay.classList.add('hidden');
-    if (tourCard) tourCard.classList.add('hidden');
-    if (tourSpotlight) tourSpotlight.classList.add('hidden');
-    tourActive = false; tourPositionTimers.forEach(clearTimeout); tourPositionTimers = [];
-    document.documentElement.classList.remove('tour-scroll-locked'); document.body.classList.remove('tour-scroll-locked');
-    document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
-    try { localStorage.setItem(TOUR_COMPLETION_KEY, 'done'); } catch {}
-    updateTourButton();
-    showAdminWelcome();
-  }
-  function renderTourDots() {
-    if (!tourDots) return;
-    tourDots.replaceChildren();
-    tourSteps.forEach((_, index) => {
-      const dot = document.createElement('span');
-      dot.className = 'tour-dot' + (index === tourIndex ? ' is-active' : index < tourIndex ? ' is-done' : '');
-      tourDots.appendChild(dot);
-    });
-  }
-  function showTourStep(index) {
-    tourIndex = Math.max(0, Math.min(index, tourSteps.length - 1));
-    const step = tourSteps[tourIndex];
-    document.querySelectorAll('.tour-target').forEach((node) => node.classList.remove('tour-target'));
-    const target = document.querySelector(step.target);
-    if (target) { target.classList.add('tour-target'); alignTourTarget(target); }
-    $('tourStep').textContent = `SYNTHNET v0.0.7 TOUR · ${tourIndex + 1} OF ${tourSteps.length}`;
-    $('tourTitle').textContent = step.title; $('tourText').textContent = step.text;
-    renderTourDots();
-    $('tourBack').disabled = tourIndex === 0; $('tourBack').classList.toggle('opacity-40', tourIndex === 0);
-    $('tourNext').textContent = tourIndex === tourSteps.length - 1 ? 'Finish tour' : 'Next';
-    tourPositionTimers.forEach(clearTimeout); tourPositionTimers = [];
-    const place = () => positionTourCard();
-    requestAnimationFrame(() => requestAnimationFrame(place));
-    [90, 260, 480].forEach((ms) => tourPositionTimers.push(setTimeout(place, ms)));
-    if (tourCard) { try { tourCard.focus({ preventScroll: true }); } catch { tourCard.focus(); } }
-  }
-  function alignTourTarget(target) {
-    const rect = target.getBoundingClientRect();
-    const viewport = window.innerHeight;
-    const height = Math.min(rect.height, viewport - 32);
-    let top;
-    if (height <= viewport - 32 - 320) top = Math.max(0, window.scrollY + rect.top - 92);
-    else if (height <= viewport - 32) top = Math.max(0, window.scrollY + rect.top - Math.max(24, (viewport - height) / 2));
-    else top = Math.max(0, window.scrollY + rect.top - 88);
-    window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }
-  function positionTourCard() {
-    if (!tourActive) return;
-    const card = $('tourCard'), target = document.querySelector(tourSteps[tourIndex].target);
-    if (!card || !target) return;
-    const rect = target.getBoundingClientRect(), gap = 18, margin = 16, cardRect = card.getBoundingClientRect();
-    const below = rect.bottom + gap + cardRect.height <= window.innerHeight - margin;
-    const top = below ? rect.bottom + gap : Math.max(margin, Math.min(window.innerHeight - margin - cardRect.height, rect.top - cardRect.height - gap));
-    const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - cardRect.width / 2), Math.max(margin, window.innerWidth - cardRect.width - margin));
-    const arrowLeft = Math.min(Math.max(22, rect.left + rect.width / 2 - left - 8), cardRect.width - 38);
-    card.dataset.placement = below ? 'bottom' : 'top';
-    card.style.setProperty('--arrow-left', `${arrowLeft}px`);
-    card.style.top = `${top}px`; card.style.left = `${left}px`;
-    if (tourSpotlight) {
-      const pad = 7;
-      const sTop = Math.max(4, rect.top - pad), sLeft = Math.max(4, rect.left - pad);
-      const sRight = Math.min(window.innerWidth - 4, rect.right + pad), sBottom = Math.min(window.innerHeight - 4, rect.bottom + pad);
-      tourSpotlight.style.top = `${sTop}px`; tourSpotlight.style.left = `${sLeft}px`;
-      tourSpotlight.style.width = `${Math.max(24, sRight - sLeft)}px`; tourSpotlight.style.height = `${Math.max(24, sBottom - sTop)}px`;
-    }
-  }
-  function startTour() {
-    tourActive = true;
-    document.documentElement.classList.add('tour-scroll-locked'); document.body.classList.add('tour-scroll-locked');
-    tourOverlay.classList.remove('hidden');
-    if (tourCard) tourCard.classList.remove('hidden');
-    if (tourSpotlight) tourSpotlight.classList.remove('hidden');
-    showTourStep(0);
-  }
-  function updateTourButton() {
-    let completed = false; try { completed = localStorage.getItem(TOUR_COMPLETION_KEY) === 'done'; } catch {}
-    $('tourBtn').textContent = completed ? 'Replay tour' : 'Start tour';
-    $('tourBtn').setAttribute('aria-label', completed ? 'Replay the SYNTHNET operator tour' : 'Start the SYNTHNET operator tour');
-  }
-  updateTourButton();
-  $('tourBtn').onclick = startTour;
-  $('tourSkip').onclick = finishTour;
-  $('tourBack').onclick = () => { if (tourIndex > 0) showTourStep(tourIndex - 1); };
-  $('tourNext').onclick = () => tourIndex === tourSteps.length - 1 ? finishTour() : showTourStep(tourIndex + 1);
-  document.addEventListener('keydown', (event) => {
-    if (!tourActive) return;
-    if (event.key === 'Escape') { event.preventDefault(); finishTour(); return; }
-    const node = event.target instanceof Element ? event.target : null;
-    const typing = node && node.closest('input, select, textarea');
-    const control = node && node.closest('button, a');
-    if (event.key === 'ArrowRight' && !typing) { event.preventDefault(); if (tourIndex < tourSteps.length - 1) showTourStep(tourIndex + 1); return; }
-    if (event.key === 'ArrowLeft' && !typing) { event.preventDefault(); if (tourIndex > 0) showTourStep(tourIndex - 1); return; }
-    if (event.key === 'Enter' && !typing && !control) { event.preventDefault(); if (tourIndex === tourSteps.length - 1) finishTour(); else showTourStep(tourIndex + 1); return; }
-    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key) && !typing && !control) event.preventDefault();
-  });
-  ['wheel', 'touchmove'].forEach((type) => document.addEventListener(type, (event) => {
-    const node = event.target instanceof Element ? event.target : null;
-    if (tourActive && !(node && node.closest('.tour-card'))) event.preventDefault();
-  }, { passive: false }));
-  window.addEventListener('resize', () => { if (!$('tourOverlay').classList.contains('hidden')) positionTourCard(); });
-
   /* ---------- Hotspot ---------- */
   function showHotspot(d, fill) {
     $('hState').textContent = d.state || 'unknown'; $('hSsid').textContent = d.ssid || '–';
     $('hClients').textContent = d.clients ?? '–'; $('statHot').textContent = d.state || '?';
     $('hMsg').textContent = d.ok ? (d.message === 'ok' ? '' : d.message) : '⚠ ' + d.message;
     if (fill && d.defaults) { $('hSsidIn').value = d.defaults.ssid; $('hPassIn').value = d.defaults.password; }
+    const pill = $('hStatePill');
+    if (pill) {
+      const on = !!d.active || d.state === 'on';
+      pill.textContent = on ? 'TEST HOTSPOT ON' : 'TEST HOTSPOT OFF';
+      pill.className = 'status-pill ' + (on ? 'is-good' : 'is-warn');
+    }
   }
   async function loadHotspot(fill) { try { showHotspot(await api('/hotspot'), fill); } catch (e) { $('hMsg').textContent = e.message; } }
   document.querySelectorAll('[data-hs]').forEach((b) => b.onclick = async () => {
@@ -347,20 +230,6 @@
       return tr;
     }));
   }
-
-  async function loadUpdateStatus() {
-    const state = $('updateState'), message = $('updateMessage'), open = $('updateOpenBtn');
-    try {
-      const d = await api('/update');
-      $('installedVersion').textContent = `v${d.currentVersion}`;
-      $('latestVersion').textContent = d.latest ? `v${d.latest.version}` : 'Unavailable';
-      open.classList.toggle('hidden', !d.updateAvailable);
-      if (d.updateAvailable) { state.textContent = 'UPDATE READY'; state.className = 'status-pill is-warn'; message.textContent = `${d.latest.name} is ready. Review the release notes and choose whether to download it; SYNTHNET will not update automatically. Your local settings and operator data are preserved during the update.`; open.onclick = () => window.open(d.releaseUrl, '_blank', 'noopener,noreferrer'); }
-      else if (d.unavailable) { state.textContent = 'CHECK LATER'; state.className = 'status-pill is-checking'; message.textContent = d.message; }
-      else { state.textContent = 'UP TO DATE'; state.className = 'status-pill is-good'; message.textContent = 'You are running the latest SYNTHNET release. We will keep checking when the dashboard opens.'; }
-    } catch (e) { state.textContent = 'CHECK FAILED'; state.className = 'status-pill is-warn'; message.textContent = 'The update service could not be reached. Your dashboard and local data are safe; try again shortly.'; }
-  }
-  $('updateRefreshBtn').onclick = () => loadUpdateStatus();
 
   /* ---------- Portal content & prices ---------- */
   function fileToDataUrl(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
@@ -461,7 +330,7 @@
 
   let themeTemplates = [];
   async function loadTheme() {
-    const { theme, resolved, templates, images, imageFolder, today } = await api('/theme');
+    const { theme, resolved, templates } = await api('/theme');
     themeTemplates = templates;
     (theme.mode === 'auto' ? $('themeModeAuto') : $('themeModeManual')).checked = true;
     toggleThemeMode();
@@ -474,60 +343,8 @@
       wrap.append(sel); return wrap;
     }));
     $('holidayRows').replaceChildren(...(theme.holidays || []).map((h) => holidayRow(h, templates)));
-    $('imageFolder').textContent = imageFolder;
-    $('imageRotationToggle').checked = theme.imageRotationEnabled === true;
-    $('imageTodaySelect').replaceChildren(el('option', null, 'Automatic / no manual choice'));
-    $('imageTodaySelect').firstElementChild.value = '';
-    for (const image of images) {
-      const option = el('option', null, image.filename);
-      option.value = image.filename;
-      $('imageTodaySelect').append(option);
-    }
-    const selectedToday = theme.imageOverrideDate === today ? theme.imageOverrideFile : '';
-    $('imageTodaySelect').value = images.some((image) => image.filename === selectedToday) ? selectedToday : '';
-    showImagePreview(resolved, images);
     if (resolved.customBackground) { $('curBg').src = resolved.backgroundUrl; $('curBg').classList.remove('hidden'); } else $('curBg').classList.add('hidden');
-    if (!images.length) say2('imageRotationMsg', 'No background images found yet. Add PNG, JPG or WEBP files to the folder above, then refresh.', false);
-    else say2('imageRotationMsg', `${images.length} image${images.length === 1 ? '' : 's'} available. ${resolved.libraryImage ? `Today's background: ${resolved.libraryImage}` : 'The existing theme or uploaded background is currently in use.'}`, true);
   }
-  function showImagePreview(resolved, images) {
-    const preview = $('imageTodayPreview');
-    const selected = $('imageTodaySelect').value;
-    const image = images.find((entry) => entry.filename === selected);
-    const url = image ? image.url : (resolved.libraryImage ? resolved.backgroundUrl : '');
-    if (url) { preview.src = url; preview.classList.remove('hidden'); }
-    else { preview.removeAttribute('src'); preview.classList.add('hidden'); }
-  }
-  $('imageTodaySelect').onchange = async () => {
-    const previewSelection = $('imageTodaySelect').value;
-    const src = previewSelection ? `/theme-library/${encodeURIComponent(previewSelection)}?preview=${Date.now()}` : '';
-    const preview = $('imageTodayPreview');
-    if (src) { preview.src = src; preview.classList.remove('hidden'); }
-    else {
-      try { const { resolved, images } = await api('/theme'); showImagePreview(resolved, images); }
-      catch (e) { say2('imageRotationMsg', e.message, false); }
-    }
-  };
-  $('imageRefreshBtn').onclick = async () => {
-    $('imageRefreshBtn').disabled = true;
-    try { await loadTheme(); }
-    catch (e) { say2('imageRotationMsg', e.message, false); }
-    finally { $('imageRefreshBtn').disabled = false; }
-  };
-  $('imageRotationSaveBtn').onclick = async () => {
-    const button = $('imageRotationSaveBtn');
-    button.disabled = true;
-    try {
-      const d = await api('/theme', { method: 'POST', body: {
-        imageRotationEnabled: $('imageRotationToggle').checked,
-        imageOverrideFile: $('imageTodaySelect').value
-      } });
-      await loadTheme();
-      const image = d.resolved.libraryImage;
-      say2('imageRotationMsg', image ? `Saved. Today's background is ${image}.` : 'Saved. The existing uploaded background or theme remains in use.', true);
-    } catch (e) { say2('imageRotationMsg', e.message, false); }
-    finally { button.disabled = false; }
-  };
   $('holidayAddBtn').onclick = () => $('holidayRows').append(holidayRow({}, themeTemplates));
   $('themeSaveBtn').onclick = async () => {
     const mode = $('themeModeAuto').checked ? 'auto' : 'manual';
@@ -618,8 +435,9 @@
         $('recoveryRegeneratedBox').classList.remove('hidden');
         message.className = 'text-sm min-h-[1.25rem] text-emerald-400';
         message.textContent = 'New recovery code created. Save it now.';
-        $('recoveryRegeneratedCopy').onclick = () => {
-          try { navigator.clipboard.writeText(d.recoveryCode); } catch (e) {}
+        $('recoveryRegeneratedCopy').onclick = async () => {
+          const ok = await copyText(d.recoveryCode);
+          message.textContent = ok ? 'Recovery code copied.' : 'Select the code and copy it.';
         };
       } catch (e) {
         message.className = 'text-sm min-h-[1.25rem] text-rose-400';
@@ -630,50 +448,282 @@
     });
   })();
 
-  /* ---------- Mobile app mode: hide desktop-only controls ---------- */
-  (function initMobileMode() {
-    if (!window.SynthNative) return;
-    const desktop = $('desktopSection');
-    if (desktop) desktop.classList.add('hidden');
-    document.body.classList.add('synth-mobile-app');
-    // Android cannot start an internet-sharing hotspot by itself. Open the phone hotspot settings instead.
-    const startBtn = document.querySelector('[data-hs="start"]');
-    if (startBtn) {
-      startBtn.onclick = async () => {
-        if (window.SynthNative && window.SynthNative.openHotspotSettings) window.SynthNative.openHotspotSettings();
-        const msg = $('hMsg');
-        if (msg) msg.textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet; clients then reach this portal.';
-      };
+  /* ---------- Mobile app mode ---------- */
+  document.body.classList.add('synth-mobile-app');
+
+  /* ---------- Mobile hamburger menu ---------- */
+  (function initMobileMenu() {
+    const btn = $('mobileMenuBtn');
+    const menu = $('mobileMenu');
+    const overlay = $('mobileMenuOverlay');
+    const closeBtn = $('mobileMenuClose');
+    const nav = $('mobileMenuNav');
+    if (!btn || !menu || !overlay || !nav) return;
+    const items = [
+      { group: 'Main' },
+      { href: '#hotspotSection', label: 'Share internet', icon: '📶' },
+      { href: '#posterSection', label: 'Client poster', icon: '🧾' },
+      { href: '#biz', label: 'Earnings', icon: '💰' },
+      { href: '#clientsSection', label: 'Connected clients', icon: '👥' },
+      { group: 'Sales' },
+      { href: '#vouchersSection', label: 'Vouchers', icon: '🎟️' },
+      { href: '#awardSection', label: 'Award free time', icon: '🎁' },
+      { href: '#voucherInventorySection', label: 'Voucher list', icon: '📋' },
+      { href: '#paymentsSection', label: 'M-Pesa payments', icon: '📲' },
+      { href: '#portalConfigSection', label: 'Packages & portal', icon: '🏷️' },
+      { href: '#smsSection', label: 'SMS messages', icon: '✉️' },
+      { group: 'Portal' },
+      { href: '#portalThemeSection', label: 'Appearance', icon: '🎨' },
+      { href: '#rcSection', label: 'Reconnect by phone', icon: '🔁' },
+      { href: '#sndSection', label: 'Connection sound', icon: '🔔' },
+      { href: '#grSection', label: 'Portal greeting', icon: '👋' },
+      { href: '#tvSection', label: 'Link a TV', icon: '📺' },
+      { group: 'Operations' },
+      { href: '#outageSection', label: 'Outage & recovery', icon: '🛠️' },
+      { href: '#secSection', label: 'Security', icon: '🔒' }
+    ];
+    nav.replaceChildren();
+    items.forEach((it) => {
+      if (it.group) {
+        const g = document.createElement('div');
+        g.className = 'mobile-menu-group';
+        g.textContent = it.group;
+        nav.appendChild(g);
+        return;
+      }
+      const target = document.querySelector(it.href);
+      if (!target) return;
+      const a = document.createElement('button');
+      a.type = 'button';
+      a.className = 'mobile-menu-link';
+      const ic = document.createElement('span');
+      ic.className = 'menu-icon';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.textContent = it.icon;
+      const tx = document.createElement('span');
+      tx.textContent = it.label;
+      a.append(ic, tx);
+      a.addEventListener('click', () => {
+        close();
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      nav.appendChild(a);
+    });
+    function open() {
+      menu.classList.add('is-open');
+      overlay.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('aria-label', 'Close menu');
+      menu.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
     }
+    function close() {
+      menu.classList.remove('is-open');
+      overlay.classList.remove('is-open');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', 'Open menu');
+      menu.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+    btn.addEventListener('click', open);
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('is-open')) close(); });
   })();
 
-  /* ---------- Device controls (mobile) ---------- */
+  /* ---------- Mobile share controls (hotspot + VPN + link) ---------- */
   (function initDeviceControls() {
     const native = window.SynthNative;
-    const section = $('deviceSection');
-    if (!native || !section) { if (section) section.classList.add('hidden'); return; }
-    function refreshVpn() { $('vpnState').textContent = native.isVpnActive() ? 'on' : 'off'; }
-    refreshVpn();
-    $('vpnStartBtn').onclick = () => { native.startVpn(); setTimeout(refreshVpn, 1200); $('deviceMsg').textContent = 'Starting portal VPN…'; };
-    $('vpnStopBtn').onclick = () => { native.stopVpn(); setTimeout(refreshVpn, 500); $('deviceMsg').textContent = 'Portal VPN stopped.'; };
-    $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); };
-    const hsBtn = $('hotspotSettingsBtn');
-    if (hsBtn) hsBtn.onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet.'; };
-    setInterval(refreshVpn, 5000);
+    const section = $('hotspotSection');
+    if (!section) return;
+    const portalUrl = () => {
+      let ip = '';
+      try {
+        ip = (native && native.portalIpAddress && native.portalIpAddress())
+          || (native && native.wifiIpAddress && native.wifiIpAddress()) || '';
+      } catch (e) { ip = ''; }
+      return ip ? `http://${ip}:8080/login` : '';
+    };
+    const mark = (ok, label, hint) => {
+      const row = el('div', 'status-row');
+      const m = el('span', 'status-mark ' + (ok ? 'is-on' : 'is-off'), ok ? '✓' : '✗');
+      const body = el('span');
+      body.append(el('span', 'status-label', label));
+      if (hint) body.append(document.createTextNode(' '), el('span', 'status-hint', '— ' + hint));
+      row.append(m, body);
+      return row;
+    };
+    const hotspotLine = el('div', 'status-row');
+    function refreshDeviceStatus() {
+      const box = $('deviceStatus');
+      if (!box) return;
+      const url = portalUrl();
+      const linkEl = $('clientPortalLink');
+      if (linkEl) linkEl.textContent = url || 'Turn on Wi-Fi or the phone hotspot to get the link.';
+      const wifi = !!native && !!native.isWifiEnabled();
+      const perm = !!native && !!native.hasHotspotPermission();
+      const vpn = !!native && !!native.isVpnActive();
+      box.replaceChildren(
+        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'turn Wi-Fi on'),
+        mark(perm, 'Hotspot permission', perm ? 'allowed' : 'needed for local-only hotspot'),
+        mark(vpn, 'Portal VPN', vpn ? 'on' : 'off'),
+        hotspotLine
+      );
+      const permBtn = $('permissionBtn');
+      if (permBtn) {
+        permBtn.classList.toggle('hidden', !native || perm);
+        permBtn.onclick = () => { if (native) native.requestHotspotPermission(); setTimeout(refreshDeviceStatus, 1200); };
+      }
+      updatePoster();
+      if (!native) {
+        hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Phone controls work only inside the SynthNetGo app.'));
+        return;
+      }
+      api('/hotspot').then((d) => {
+        const active = !!d.active;
+        const m = el('span', 'status-mark ' + (active ? 'is-on' : 'is-muted'), active ? '✓' : '·');
+        const body = el('span');
+        body.append(el('span', 'status-label', 'Local-only hotspot'));
+        body.append(el('span', 'status-hint', active ? (' — on' + (d.ssid ? ' · ' + d.ssid : '')) : ' — off (test mode, no internet)'));
+        hotspotLine.replaceChildren(m, body);
+      }).catch(() => {
+        hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Local-only hotspot'));
+      });
+    }
+    const startBtn = $('startHotspotBtn');
+    const setStartBusy = (busy) => { if (startBtn) startBtn.disabled = busy; };
+    window.__synthHotspotStatus = (message) => { $('deviceMsg').textContent = message || 'Starting phone hotspot…'; };
+    window.__synthHotspotResult = (ok, message) => {
+      setStartBusy(false);
+      if (ok) {
+        $('deviceMsg').textContent = message || 'Phone hotspot is on.';
+      } else {
+        $('deviceMsg').textContent = message || 'Turn on the phone hotspot in hotspot settings.';
+        try { if (native && native.openHotspotSettings) native.openHotspotSettings(); } catch (e) {}
+      }
+      setTimeout(refreshDeviceStatus, 1500);
+    };
+    if (native) {
+      if (startBtn) startBtn.onclick = () => {
+        $('deviceMsg').textContent = 'Starting phone hotspot…';
+        setStartBusy(true);
+        try {
+          if (native.startPhoneHotspot) native.startPhoneHotspot();
+          else { setStartBusy(false); native.openHotspotSettings(); }
+        } catch (e) { setStartBusy(false); try { native.openHotspotSettings(); } catch (e2) {} }
+        setTimeout(() => setStartBusy(false), 25000);
+      };
+      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting portal VPN… Allow the connection request.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('vpnStopBtn').onclick = () => { native.stopVpn(); $('deviceMsg').textContent = 'Portal VPN stopped.'; setTimeout(refreshDeviceStatus, 500); };
+      $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); setTimeout(refreshDeviceStatus, 1500); };
+      setInterval(refreshDeviceStatus, 5000);
+    } else {
+      section.querySelectorAll('[data-native-only]').forEach((n) => { n.disabled = true; });
+      $('deviceMsg').textContent = 'Phone controls work only inside the SynthNetGo app.';
+    }
+    const copyBtn = $('copyPortalLinkBtn');
+    if (copyBtn) copyBtn.onclick = async () => {
+      const url = portalUrl();
+      if (!url) { toast('Turn on Wi-Fi or the phone hotspot first.'); return; }
+      const ok = await copyText(url);
+      toast(ok ? 'Portal link copied' : 'Copy failed. Select the link and copy it.');
+    };
+
+    /* ---------- Client poster (QR code, hotspot name, password) ---------- */
+    const posterSsidIn = $('posterSsidIn');
+    const posterPassIn = $('posterPassIn');
+    const POSTER_SSID_KEY = 'synthnet.poster.ssid';
+    const POSTER_PASS_KEY = 'synthnet.poster.pass';
+    let posterQrUrl = null;
+    const readSaved = (key) => { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } };
+    const savePoster = () => {
+      try {
+        if (posterSsidIn) { const v = posterSsidIn.value.trim(); if (v) localStorage.setItem(POSTER_SSID_KEY, v); else localStorage.removeItem(POSTER_SSID_KEY); }
+        if (posterPassIn) { const v = posterPassIn.value; if (v) localStorage.setItem(POSTER_PASS_KEY, v); else localStorage.removeItem(POSTER_PASS_KEY); }
+      } catch (e) {}
+    };
+    function drawPosterQr(url) {
+      const box = $('posterQr');
+      if (!box) return;
+      if (!url) {
+        posterQrUrl = null;
+        box.replaceChildren(el('p', 'poster-qr-empty', 'Turn on the phone hotspot or Wi-Fi first. The QR code needs the portal link.'));
+        return;
+      }
+      if (url === posterQrUrl) return;
+      posterQrUrl = url;
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        box.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 16, scalable: true, alt: 'QR code for ' + url });
+      } catch (e) {
+        posterQrUrl = null;
+        box.replaceChildren(el('p', 'poster-qr-empty', 'Could not make the QR code. Use the link below.'));
+      }
+    }
+    function updatePoster() {
+      if (!$('posterSection')) return;
+      const url = portalUrl();
+      const linkEl = $('posterLinkText');
+      if (linkEl) linkEl.textContent = url || 'Turn on the phone hotspot or Wi-Fi first.';
+      const ssid = posterSsidIn ? posterSsidIn.value.trim() : '';
+      const pass = posterPassIn ? posterPassIn.value : '';
+      const ssidOut = $('posterSsidOut');
+      const passOut = $('posterPassOut');
+      if (ssidOut) ssidOut.textContent = ssid || 'your hotspot name';
+      if (passOut) passOut.textContent = pass || 'no password';
+      drawPosterQr(url);
+    }
+    function readPhoneHotspot() {
+      if (!native) return { ssid: '', pass: '' };
+      let ssid = '', pass = '';
+      try { ssid = (native.hotspotSsid && native.hotspotSsid()) || ''; } catch (e) {}
+      try { pass = (native.hotspotPassword && native.hotspotPassword()) || ''; } catch (e) {}
+      return { ssid: String(ssid), pass: String(pass) };
+    }
+    if (posterSsidIn && !posterSsidIn.value) posterSsidIn.value = readSaved(POSTER_SSID_KEY);
+    if (posterPassIn && !posterPassIn.value) posterPassIn.value = readSaved(POSTER_PASS_KEY);
+    const phoneHotspot = readPhoneHotspot();
+    if (posterSsidIn && !posterSsidIn.value.trim() && phoneHotspot.ssid) posterSsidIn.value = phoneHotspot.ssid;
+    if (posterPassIn && !posterPassIn.value && phoneHotspot.pass) posterPassIn.value = phoneHotspot.pass;
+    [posterSsidIn, posterPassIn].forEach((inp) => {
+      if (inp) inp.addEventListener('input', () => { savePoster(); updatePoster(); });
+    });
+    const posterFillBtn = $('posterFillBtn');
+    if (posterFillBtn) posterFillBtn.onclick = () => {
+      const msg = $('posterMsg');
+      const found = readPhoneHotspot();
+      if (posterSsidIn && found.ssid) posterSsidIn.value = found.ssid;
+      if (posterPassIn && found.pass) posterPassIn.value = found.pass;
+      savePoster();
+      updatePoster();
+      if (msg) msg.textContent = (found.ssid || found.pass)
+        ? 'Filled from this phone. Check that the name and password match hotspot settings.'
+        : 'The phone did not give the hotspot name and password. Type them as in hotspot settings.';
+    };
+    const posterCopyBtn = $('posterCopyBtn');
+    if (posterCopyBtn) posterCopyBtn.onclick = async () => {
+      const url = portalUrl();
+      if (!url) { toast('Turn on Wi-Fi or the phone hotspot first.'); return; }
+      const ok = await copyText(url);
+      toast(ok ? 'Portal link copied' : 'Copy failed. Select the link and copy it.');
+    };
+    updatePoster();
+    refreshDeviceStatus();
   })();
 
   /* ---------- Boot ---------- */
   async function start() {
     try { await api('/clients'); } catch (e) { return lock(e.message); }
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-    await loadTiers(); loadClients(); loadVouchers(); loadHotspot(true); loadPayments().catch(() => {}); loadUpdateStatus();
+    await loadTiers(); loadClients(); loadVouchers(); loadHotspot(true); loadPayments().catch(() => {});
     loadPortalContent().catch((e) => toast(e.message)); loadTheme().catch((e) => toast(e.message));
     SynthAdmin.onStart.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
-    try { if (localStorage.getItem(TOUR_COMPLETION_KEY) !== 'done') setTimeout(startTour, 700); } catch { setTimeout(startTour, 700); }
     timers.push(setInterval(() => { if (!document.hidden) loadClients().catch(() => {}); }, 5000));
     timers.push(setInterval(() => { if (!document.hidden) loadHotspot(false); }, 30000));
     timers.push(setInterval(() => { if (!document.hidden) loadPayments().catch(() => {}); }, 15000));
-    timers.push(setInterval(() => { if (!document.hidden) loadUpdateStatus().catch(() => {}); }, 60000));
   }
   async function refreshGate(message) {
     $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
@@ -723,6 +773,15 @@
       $('tokenInput').value = ''; $('tokenConfirm').value = '';
       if (setupMode && d.recoveryCode) {
         $('recoveryCodeText').textContent = d.recoveryCode;
+        $('recoveryCopyMsg').textContent = '';
+        $('recoveryCopyBtn').disabled = false;
+        $('recoveryCopyBtn').textContent = 'Copy code';
+        $('recoveryCopyBtn').onclick = async () => {
+          const ok = await copyText(d.recoveryCode);
+          $('recoveryCopyBtn').textContent = ok ? 'Copied ✓' : 'Copy code';
+          $('recoveryCopyMsg').textContent = ok ? 'Copied. Keep this code safe.' : 'Select the code and copy it.';
+          if (ok) setTimeout(() => { $('recoveryCopyBtn').textContent = 'Copy code'; }, 2500);
+        };
         $('gateCard').classList.add('hidden');
         $('recoveryBox').classList.remove('hidden');
         $('recoveryContinue').onclick = () => { $('recoveryBox').classList.add('hidden'); start(); };
