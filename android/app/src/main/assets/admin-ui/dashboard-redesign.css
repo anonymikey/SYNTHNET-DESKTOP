@@ -76,6 +76,7 @@ body {
   box-shadow: 0 12px 36px rgba(0, 0, 0, .24);
   backdrop-filter: blur(16px);
 }
+.app-brand-logo { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
 .app-title { min-width: 0; flex: 1; }
 .app-title h1 { margin: 0; color: #f1f8ff; font-size: 19px; font-weight: 900; letter-spacing: -.03em; line-height: 1.1; }
 .app-title p { margin: 2px 0 0; color: var(--sn-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -255,6 +256,38 @@ body {
 .status-mark.is-muted { color: #64748b; }
 .status-label { color: #dbe9f7; font-weight: 650; }
 .status-hint { color: #8fa6bb; }
+
+/* ---- Phone hotspot status panel ---- */
+.hotspot-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--sn-line);
+  border-radius: 15px;
+  background: rgba(6, 17, 29, .7);
+}
+.hotspot-panel.is-on { border-color: rgba(74, 222, 128, .38); background: linear-gradient(150deg, rgba(16, 48, 38, .55), rgba(6, 17, 29, .78)); }
+.hotspot-panel.is-off { border-color: rgba(251, 113, 133, .38); background: linear-gradient(150deg, rgba(58, 22, 30, .45), rgba(6, 17, 29, .78)); }
+.hotspot-panel-head { display: flex; align-items: center; gap: 9px; }
+.hotspot-dot { width: 11px; height: 11px; flex: 0 0 auto; border-radius: 999px; background: #64748b; box-shadow: 0 0 0 4px rgba(100, 116, 139, .16); }
+.hotspot-panel.is-on .hotspot-dot { background: #4ade80; box-shadow: 0 0 0 4px rgba(74, 222, 128, .18), 0 0 12px rgba(74, 222, 128, .7); }
+.hotspot-panel.is-off .hotspot-dot { background: #fb7185; box-shadow: 0 0 0 4px rgba(251, 113, 133, .16); }
+.hotspot-state { color: #f1f8ff; font-size: 14px; font-weight: 850; }
+.hotspot-facts { display: grid; gap: 5px; font-size: 12px; }
+.hotspot-fact { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.hotspot-fact span:first-child { color: #8fa6bb; }
+.hotspot-fact strong { font-weight: 700; text-align: right; }
+.hotspot-fact strong.is-good { color: #7fefc0; }
+.hotspot-fact strong.is-warn { color: #ffd978; }
+.hotspot-fact strong.is-bad { color: #ff9aa6; }
+.hotspot-advice { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hotspot-advice li { position: relative; padding-left: 16px; color: #b8c9d9; font-size: 12px; line-height: 1.5; }
+.hotspot-advice li::before { content: "•"; position: absolute; left: 2px; color: var(--sn-cyan); font-weight: 900; }
+.hotspot-advice li.is-good { color: #a9efd0; }
+.hotspot-advice li.is-warn { color: #ffd978; }
+.hotspot-advice li.is-bad { color: #ffc2c9; }
+.hotspot-advice li.is-bad::before { content: "!"; color: #fb7185; }
+.hotspot-advice li.is-warn::before { content: "!"; color: #fbbf24; }
 .advanced-box { padding: 4px 12px; border: 1px solid var(--sn-line); border-radius: 15px; background: rgba(8, 22, 37, .5); }
 .advanced-box summary { padding: 6px 0; color: #b8c9d9; font-size: 12px; font-weight: 700; }
 

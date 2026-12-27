@@ -1,3 +1,7 @@
 <resources>
-    <style name="Theme.SynthNetGo" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.SynthNetGo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sn_bg</item>
+        <item name="android:statusBarColor">@color/sn_bg</item>
+        <item name="android:navigationBarColor">@color/sn_bg</item>
+    </style>
 </resources>

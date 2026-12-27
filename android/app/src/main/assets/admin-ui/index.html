@@ -86,6 +86,7 @@
     </aside>
     <header class="app-header">
       <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <img class="app-brand-logo" src="/admin/logo.png" alt="SynthNetGo logo">
       <div class="app-title"><h1>SYNTHNET</h1><p>Share internet · Earn money</p></div>
       <div class="app-header-actions">
         <button id="bellBtn" class="bell" type="button" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false" title="Notifications">
@@ -116,15 +117,25 @@
         </div>
         <span id="hStatePill" class="status-pill is-checking">CHECKING</span>
       </div>
+      <div id="phoneHotspotPanel" class="hotspot-panel" aria-live="polite">
+        <div class="hotspot-panel-head">
+          <span class="hotspot-dot" aria-hidden="true"></span>
+          <span id="phoneHotspotState" class="hotspot-state">Checking phone hotspot…</span>
+        </div>
+        <div id="phoneHotspotFacts" class="hotspot-facts"></div>
+        <ul id="phoneHotspotAdvice" class="hotspot-advice"></ul>
+      </div>
       <ol class="share-steps">
         <li>
           <span class="step-num">1</span>
           <div class="step-body">
             <p class="step-title">Turn on phone hotspot</p>
-            <p class="step-hint">Tap Start hotspot. If the phone asks, allow "Modify system settings". If the phone blocks apps from starting it, the app opens hotspot settings for you. Set the hotspot name and password there.</p>
-            <div class="grid grid-cols-2 gap-2">
+            <p class="step-hint">The app turns the hotspot on when it opens if your phone allows it. If the phone blocks this, tap Start hotspot or turn it on in hotspot settings.</p>
+            <div class="grid grid-cols-2 gap-2 keep-cols">
               <button id="startHotspotBtn" data-native-only class="btn btn-emerald" type="button">Start hotspot</button>
-              <button id="hotspotSettingsBtn" data-native-only class="btn btn-ghost" type="button">Hotspot settings</button>
+              <button id="stopHotspotBtn" data-native-only class="btn btn-danger" type="button">Stop hotspot</button>
+              <button id="hotspotSettingsBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Hotspot settings</button>
+              <button id="internetSettingsBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Internet settings</button>
             </div>
           </div>
         </li>
@@ -143,7 +154,7 @@
           <span class="step-num">3</span>
           <div class="step-body">
             <p class="step-title">Share the portal link</p>
-            <p class="step-hint">Clients open this link to buy a package. Stock Android does not show a captive-portal pop-up, so share the link or a voucher code.</p>
+            <p class="step-hint">Clients open this link or scan the QR code in Client poster to buy a package. Android phones do not send hotspot clients to a sign-in page, so share the link or the poster.</p>
             <div class="portal-link-row">
               <code id="clientPortalLink" class="portal-link">Getting phone address…</code>
               <button id="copyPortalLinkBtn" class="btn btn-ghost" type="button">Copy</button>

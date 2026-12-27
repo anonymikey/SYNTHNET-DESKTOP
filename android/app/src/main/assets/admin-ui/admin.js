@@ -192,15 +192,9 @@
   /* ---------- Hotspot ---------- */
   function showHotspot(d, fill) {
     $('hState').textContent = d.state || 'unknown'; $('hSsid').textContent = d.ssid || '–';
-    $('hClients').textContent = d.clients ?? '–'; $('statHot').textContent = d.state || '?';
+    $('hClients').textContent = d.clients ?? '–';
     $('hMsg').textContent = d.ok ? (d.message === 'ok' ? '' : d.message) : '⚠ ' + d.message;
     if (fill && d.defaults) { $('hSsidIn').value = d.defaults.ssid; $('hPassIn').value = d.defaults.password; }
-    const pill = $('hStatePill');
-    if (pill) {
-      const on = !!d.active || d.state === 'on';
-      pill.textContent = on ? 'TEST HOTSPOT ON' : 'TEST HOTSPOT OFF';
-      pill.className = 'status-pill ' + (on ? 'is-good' : 'is-warn');
-    }
   }
   async function loadHotspot(fill) { try { showHotspot(await api('/hotspot'), fill); } catch (e) { $('hMsg').textContent = e.message; } }
   document.querySelectorAll('[data-hs]').forEach((b) => b.onclick = async () => {
@@ -554,6 +548,78 @@
       return row;
     };
     const hotspotLine = el('div', 'status-row');
+    const SECURITY_LABELS = { 0: 'Open (no password)', 1: 'WPA2-Personal', 2: 'WPA2/WPA3-Personal', 3: 'WPA3-Personal', 4: 'Enhanced Open (no password)', 5: 'Enhanced Open (no password)' };
+    const SOURCE_LABELS = { wifi: 'Wi-Fi', mobile: 'Mobile data', ethernet: 'Ethernet', none: 'No internet' };
+    function readHotspotInfo() {
+      if (!native || !native.hotspotInfo) return null;
+      try { return JSON.parse(String(native.hotspotInfo())); } catch (e) { return null; }
+    }
+    function factRow(label, value, tone) {
+      const row = el('div', 'hotspot-fact');
+      row.append(el('span', '', label), el('strong', tone ? 'is-' + tone : '', value));
+      return row;
+    }
+    function adviceItem(text, tone) {
+      return el('li', tone ? 'is-' + tone : '', text);
+    }
+    function renderPhoneHotspot(info) {
+      const panel = $('phoneHotspotPanel');
+      if (!panel) return;
+      const stateEl = $('phoneHotspotState');
+      const facts = $('phoneHotspotFacts');
+      const advice = $('phoneHotspotAdvice');
+      const pill = $('hStatePill');
+      const stat = $('statHot');
+      if (!info) {
+        stateEl.textContent = 'Phone hotspot: status not available';
+        panel.classList.remove('is-on', 'is-off');
+        facts.replaceChildren();
+        advice.replaceChildren(adviceItem('Phone controls work only inside the SynthNetGo app.'));
+        if (pill) { pill.textContent = 'CHECKING'; pill.className = 'status-pill is-checking'; }
+        return;
+      }
+      const on = info.on === true;
+      const known = info.known !== false;
+      stateEl.textContent = known ? (on ? 'Phone hotspot is ON' : 'Phone hotspot is OFF') : 'Phone hotspot: status unknown';
+      panel.classList.toggle('is-on', on);
+      panel.classList.toggle('is-off', known && !on);
+      if (pill) { pill.textContent = on ? 'HOTSPOT ON' : 'HOTSPOT OFF'; pill.className = 'status-pill ' + (on ? 'is-good' : 'is-warn'); }
+      if (stat) { stat.textContent = on ? 'ON' : 'OFF'; stat.className = 'text-2xl font-extrabold ' + (on ? 'text-emerald-400' : 'text-rose-400'); }
+
+      const sec = Number(info.security);
+      const secLabel = SECURITY_LABELS[sec] || 'Could not read';
+      const secGood = sec === 1 || sec === 2 || sec === 3;
+      const src = info.source || 'unknown';
+      const shareLabel = info.wifiSharing === 'yes' ? 'Wi-Fi + hotspot together' : info.wifiSharing === 'no' ? 'Wi-Fi sharing not supported' : 'Wi-Fi sharing unknown';
+      facts.replaceChildren(
+        factRow('Security', secLabel, secGood ? 'good' : (sec === 0 || sec === 4 || sec === 5 ? 'bad' : 'warn')),
+        factRow('Internet source', SOURCE_LABELS[src] || 'Could not read', src === 'none' ? 'bad' : (src === 'wifi' && info.wifiSharing === 'no' ? 'warn' : 'good')),
+        factRow('Wi-Fi', info.wifiOn ? 'On' : 'Off', info.wifiOn ? 'good' : ''),
+        factRow('Phone can share Wi-Fi', shareLabel, info.wifiSharing === 'yes' ? 'good' : '')
+      );
+
+      advice.replaceChildren();
+      if (!known) {
+        advice.append(adviceItem('The app did not get the hotspot status. Check the phone quick settings and turn the hotspot on to share internet.', 'warn'));
+      } else if (!on) {
+        let tip = 'Hotspot is OFF. Clients cannot join. Turn it on to share internet.';
+        if (info.canStart && !info.writeSettings) tip = 'Hotspot is OFF. Turn it on to share internet. Tap Start hotspot and allow "Modify system settings" so the app can start it for you next time.';
+        else if (!info.canStart) tip = 'Hotspot is OFF. This Android version blocks apps from starting the hotspot. Turn it on in phone settings or tap Start hotspot.';
+        advice.append(adviceItem(tip, 'bad'));
+      }
+      if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Good. Clients must enter the password before they can use your internet.', 'good'));
+      else if (sec === 0) advice.append(adviceItem('Hotspot security is Open (no password). Anyone nearby can join and use your data. In hotspot settings, set security to WPA2/WPA3-Personal with a password.', 'bad'));
+      else if (sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + '. It has no password. In hotspot settings, choose WPA2/WPA3-Personal with a password.', 'bad'));
+      else advice.append(adviceItem('The app could not read hotspot security. In hotspot settings, set security to WPA2/WPA3-Personal with a password.', 'warn'));
+      if (src === 'mobile') advice.append(adviceItem('Internet source is mobile data. Clients use your mobile data bundle.', 'good'));
+      else if (src === 'wifi') {
+        if (info.wifiSharing === 'yes') advice.append(adviceItem('Internet source is Wi-Fi. This phone can share Wi-Fi and hotspot at the same time, so clients can use your Wi-Fi.', 'good'));
+        else if (info.wifiSharing === 'no') advice.append(adviceItem('Internet source is Wi-Fi, but this phone cannot use Wi-Fi and hotspot together. If clients get no internet, switch the phone to mobile data (Internet settings).', 'warn'));
+        else advice.append(adviceItem('Internet source is Wi-Fi. If clients get no internet after the hotspot starts, switch the phone to mobile data (Internet settings).', 'warn'));
+      } else if (src === 'ethernet') advice.append(adviceItem('Internet source is Ethernet (USB or LAN).', 'good'));
+      else if (src === 'none') advice.append(adviceItem('This phone has no internet now. Turn on mobile data or connect to Wi-Fi.', 'bad'));
+      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients scan the QR code in Client poster or open the link to buy a package.', ''));
+    }
     function refreshDeviceStatus() {
       const box = $('deviceStatus');
       if (!box) return;
@@ -563,8 +629,11 @@
       const wifi = !!native && !!native.isWifiEnabled();
       const perm = !!native && !!native.hasHotspotPermission();
       const vpn = !!native && !!native.isVpnActive();
+      const info = readHotspotInfo();
+      const phoneOn = !!info && info.on === true;
       box.replaceChildren(
-        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'turn Wi-Fi on'),
+        mark(phoneOn, 'Phone hotspot', phoneOn ? 'on' : (info && info.known === false ? 'status unknown — turn it on to share internet' : 'off — turn it on to share internet')),
+        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'off'),
         mark(perm, 'Hotspot permission', perm ? 'allowed' : 'needed for local-only hotspot'),
         mark(vpn, 'Portal VPN', vpn ? 'on' : 'off'),
         hotspotLine
@@ -574,6 +643,7 @@
         permBtn.classList.toggle('hidden', !native || perm);
         permBtn.onclick = () => { if (native) native.requestHotspotPermission(); setTimeout(refreshDeviceStatus, 1200); };
       }
+      renderPhoneHotspot(info);
       updatePoster();
       if (!native) {
         hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Phone controls work only inside the SynthNetGo app.'));
@@ -593,16 +663,18 @@
     const startBtn = $('startHotspotBtn');
     const setStartBusy = (busy) => { if (startBtn) startBtn.disabled = busy; };
     window.__synthHotspotStatus = (message) => { $('deviceMsg').textContent = message || 'Starting phone hotspot…'; };
-    window.__synthHotspotResult = (ok, message) => {
+    window.__synthHotspotResult = (ok, message, auto) => {
       setStartBusy(false);
       if (ok) {
         $('deviceMsg').textContent = message || 'Phone hotspot is on.';
       } else {
         $('deviceMsg').textContent = message || 'Turn on the phone hotspot in hotspot settings.';
-        try { if (native && native.openHotspotSettings) native.openHotspotSettings(); } catch (e) {}
+        if (!auto) { try { if (native && native.openHotspotSettings) native.openHotspotSettings(); } catch (e) {} }
       }
-      setTimeout(refreshDeviceStatus, 1500);
+      setTimeout(refreshDeviceStatus, 1200);
     };
+    window.__synthRefresh = () => { refreshDeviceStatus(); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDeviceStatus(); });
     if (native) {
       if (startBtn) startBtn.onclick = () => {
         $('deviceMsg').textContent = 'Starting phone hotspot…';
@@ -613,11 +685,18 @@
         } catch (e) { setStartBusy(false); try { native.openHotspotSettings(); } catch (e2) {} }
         setTimeout(() => setStartBusy(false), 25000);
       };
-      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the phone hotspot there to share internet.'; setTimeout(refreshDeviceStatus, 1500); };
+      const stopBtn = $('stopHotspotBtn');
+      if (stopBtn) stopBtn.onclick = () => {
+        $('deviceMsg').textContent = 'Turning off phone hotspot…';
+        try { if (native.stopPhoneHotspot) native.stopPhoneHotspot(); } catch (e) {}
+        setTimeout(refreshDeviceStatus, 1500);
+      };
+      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the hotspot and set security to WPA2/WPA3-Personal there.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('internetSettingsBtn').onclick = () => { if (native.openInternetSettings) native.openInternetSettings(); else native.openWifiSettings(); $('deviceMsg').textContent = 'Opened internet settings. Choose Wi-Fi or mobile data as the internet source.'; setTimeout(refreshDeviceStatus, 1500); };
       $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting portal VPN… Allow the connection request.'; setTimeout(refreshDeviceStatus, 1500); };
       $('vpnStopBtn').onclick = () => { native.stopVpn(); $('deviceMsg').textContent = 'Portal VPN stopped.'; setTimeout(refreshDeviceStatus, 500); };
       $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); setTimeout(refreshDeviceStatus, 1500); };
-      setInterval(refreshDeviceStatus, 5000);
+      setInterval(refreshDeviceStatus, 3000);
     } else {
       section.querySelectorAll('[data-native-only]').forEach((n) => { n.disabled = true; });
       $('deviceMsg').textContent = 'Phone controls work only inside the SynthNetGo app.';
@@ -679,8 +758,10 @@
     function readPhoneHotspot() {
       if (!native) return { ssid: '', pass: '' };
       let ssid = '', pass = '';
-      try { ssid = (native.hotspotSsid && native.hotspotSsid()) || ''; } catch (e) {}
-      try { pass = (native.hotspotPassword && native.hotspotPassword()) || ''; } catch (e) {}
+      const info = readHotspotInfo();
+      if (info) { ssid = info.ssid || ''; pass = info.password || ''; }
+      if (!ssid) { try { ssid = (native.hotspotSsid && native.hotspotSsid()) || ''; } catch (e) {} }
+      if (!pass) { try { pass = (native.hotspotPassword && native.hotspotPassword()) || ''; } catch (e) {} }
       return { ssid: String(ssid), pass: String(pass) };
     }
     if (posterSsidIn && !posterSsidIn.value) posterSsidIn.value = readSaved(POSTER_SSID_KEY);

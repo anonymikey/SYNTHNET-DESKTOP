@@ -8,16 +8,25 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -42,6 +51,15 @@ class AdminActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
 
     private var webView: WebView? = null
+    private var splashView: View? = null
+    private var splashShownAt = 0L
+    private var splashHidden = false
+    private var adminPageReady = false
+    private var autoStartTried = false
+
+    // Last tethering event from TetheringManager: 1 on, 2 off, -1 unknown.
+    @Volatile private var tetherEventState = -1
+    private var tetherEventCallback: Any? = null
 
     private val writeSettingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (canWriteSettings()) {
@@ -63,9 +81,22 @@ class AdminActivity : ComponentActivity() {
         web.settings.useWideViewPort = true
         web.addJavascriptInterface(SynthNative(this), "SynthNative")
         web.webChromeClient = WebChromeClient()
-        web.webViewClient = WebViewClient()
-        setContentView(web)
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                val isAdmin = url?.contains("127.0.0.1") == true && url.contains("/admin")
+                revealSplash(isAdmin)
+                if (isAdmin) onAdminPageReady()
+            }
+        }
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#07111f"))
+        root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        splashView = buildSplash()
+        splashShownAt = System.currentTimeMillis()
+        root.addView(splashView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
 
+        registerTetheringEvents()
         requestHotspotPermissionIfNeeded()
 
         val app = application as SynthNetGoApp
@@ -93,6 +124,27 @@ class AdminActivity : ComponentActivity() {
                 }
             }
         }.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (adminPageReady) sendHotspotRefresh()
+    }
+
+    override fun onDestroy() {
+        try {
+            val tm = getSystemService("tethering")
+            val cb = tetherEventCallback
+            if (tm != null && cb != null) {
+                for (m in tm.javaClass.methods) {
+                    if (m.name == "unregisterTetheringEventCallback" && m.parameterTypes.size == 1) {
+                        try { m.invoke(tm, cb); break } catch (_: Throwable) { }
+                    }
+                }
+            }
+        } catch (_: Throwable) { }
+        tetherEventCallback = null
+        super.onDestroy()
     }
 
     fun requestVpnStart() {
@@ -128,10 +180,105 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
+    fun openInternetSettings() {
+        val intents = listOf(
+            Intent("android.settings.panel.action.INTERNET_CONNECTIVITY"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in intents) {
+            try { startActivity(i); return } catch (_: Exception) { }
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // Splash image shown while the dashboard loads.
+    private fun buildSplash(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#07111f"))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.splash_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "SynthNetGo logo"
+        }
+        box.addView(logo, LinearLayout.LayoutParams(dp(132), dp(132)))
+        val title = TextView(this).apply {
+            text = "SynthNetGo"
+            setTextColor(Color.parseColor("#f1f8ff"))
+            textSize = 27f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        box.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
+        val sub = TextView(this).apply {
+            text = "Share internet. Earn money."
+            setTextColor(Color.parseColor("#8fa6bb"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+        }
+        box.addView(sub, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        return box
+    }
+
+    // Keep the splash image for a short moment, then fade it out.
+    private fun revealSplash(isAdmin: Boolean) {
+        val s = splashView ?: return
+        if (splashHidden) return
+        val elapsed = System.currentTimeMillis() - splashShownAt
+        val minShow = if (isAdmin) 1100L else 0L
+        val delay = (minShow - elapsed).coerceAtLeast(0L)
+        s.postDelayed({
+            val v = splashView ?: return@postDelayed
+            if (splashHidden) return@postDelayed
+            splashHidden = true
+            v.animate().alpha(0f).setDuration(280).withEndAction {
+                v.visibility = View.GONE
+                if (splashView === v) splashView = null
+            }.start()
+        }, delay)
+    }
+
+    private fun onAdminPageReady() {
+        if (adminPageReady) return
+        adminPageReady = true
+        webView?.postDelayed({
+            sendHotspotRefresh()
+            autoStartHotspotOnOpen()
+        }, 500)
+    }
+
+    private fun sendHotspotRefresh() {
+        runOnUiThread {
+            try { webView?.evaluateJavascript("window.__synthRefresh && window.__synthRefresh()", null) } catch (_: Exception) { }
+        }
+    }
+
+    // Turn the phone hotspot on when the app opens, if this phone allows apps to start it.
+    private fun autoStartHotspotOnOpen() {
+        if (autoStartTried) return
+        autoStartTried = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Build.VERSION.SDK_INT >= 36) return
+        if (readHotspotOn() == 1) return
+        if (!canWriteSettings()) {
+            sendHotspotStatus("Hotspot is off. Tap Start hotspot and allow 'Modify system settings', or turn the hotspot on in hotspot settings.")
+            return
+        }
+        if (!hasHotspotPermissions()) {
+            requestHotspotPermissionIfNeeded()
+            return
+        }
+        startPhoneHotspotNow(auto = true)
+    }
+
     private fun canWriteSettings(): Boolean = try { Settings.System.canWrite(this) } catch (_: Exception) { false }
 
-    private fun sendHotspotResult(ok: Boolean, message: String) {
-        val js = "window.__synthHotspotResult && window.__synthHotspotResult($ok, ${JSONObject.quote(message)})"
+    private fun sendHotspotResult(ok: Boolean, message: String, auto: Boolean = false) {
+        val js = "window.__synthHotspotResult && window.__synthHotspotResult($ok, ${JSONObject.quote(message)}, $auto)"
         runOnUiThread {
             try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { }
         }
@@ -164,13 +311,27 @@ class AdminActivity : ComponentActivity() {
         startPhoneHotspotNow()
     }
 
-    private fun startPhoneHotspotNow() {
+    private fun startPhoneHotspotNow(auto: Boolean = false) {
         if (PortalVpnService.active) PortalVpnService.stop(this)
-        sendHotspotStatus("Starting phone hotspot…")
+        sendHotspotStatus(if (auto) "Hotspot was off. Turning it on now…" else "Starting phone hotspot…")
         Thread {
             val (ok, message) = tryStartTethering()
-            // On failure, the JS callback opens the phone hotspot settings for the user.
-            sendHotspotResult(ok, message)
+            // On a manual failure, the JS callback opens the phone hotspot settings for the user.
+            sendHotspotResult(ok, message, auto)
+            sendHotspotRefresh()
+        }.start()
+    }
+
+    fun stopPhoneHotspot() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Build.VERSION.SDK_INT >= 36) {
+            sendHotspotResult(false, "This Android version does not allow apps to stop the hotspot. Turn it off in hotspot settings.", true)
+            return
+        }
+        sendHotspotStatus("Turning off phone hotspot…")
+        Thread {
+            val (ok, message) = tryStopTethering()
+            sendHotspotResult(ok, message, true)
+            sendHotspotRefresh()
         }.start()
     }
 
@@ -212,6 +373,7 @@ class AdminActivity : ComponentActivity() {
                 !done -> false to "The phone did not answer the hotspot request. Turn it on in hotspot settings."
                 outcome.get() == 0 -> true to "Phone hotspot is on. Clients can join it now."
                 outcome.get() == 18 -> true to "Phone hotspot is already on. Clients can join it now."
+                readHotspotOn() == 1 -> true to "Phone hotspot is on. Clients can join it now."
                 outcome.get() == 14 -> false to "This phone does not allow the app to start the hotspot. Turn it on in hotspot settings."
                 else -> false to "The phone could not start the hotspot. Turn it on in hotspot settings."
             }
@@ -220,6 +382,187 @@ class AdminActivity : ComponentActivity() {
         } catch (_: Throwable) {
             false to "This phone does not allow the app to start the hotspot. Turn it on in hotspot settings."
         }
+    }
+
+    private fun tetheringRequest(requestClass: Class<*>): Any {
+        val builderClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder") }
+            .getOrNull() ?: Class.forName("android.net.TetheringRequest\$Builder")
+        val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
+        return builderClass.getMethod("build").invoke(builder)
+    }
+
+    // Turn off the phone hotspot. Uses hidden TetheringManager methods; the phone may refuse.
+    private fun tryStopTethering(): Pair<Boolean, String> {
+        return try {
+            val tm = getSystemService("tethering")
+                ?: return false to "This phone does not offer hotspot control. Turn it off in hotspot settings."
+            val stopCallbackClass = runCatching { Class.forName("android.net.TetheringManager\$StopTetheringCallback") }.getOrNull()
+            val requestClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest") }.getOrNull()
+                ?: runCatching { Class.forName("android.net.TetheringRequest") }.getOrNull()
+            val executor = Executor { it.run() }
+            if (stopCallbackClass != null) {
+                val latch = CountDownLatch(1)
+                val outcome = AtomicInteger(-1)
+                val listener = Proxy.newProxyInstance(stopCallbackClass.classLoader, arrayOf(stopCallbackClass)) { proxy, method, args ->
+                    when (method.name) {
+                        "onTetheringStopped" -> { outcome.set(0); latch.countDown(); null }
+                        "onTetheringFailed" -> { outcome.set(1); latch.countDown(); null }
+                        "hashCode" -> System.identityHashCode(proxy)
+                        "equals" -> proxy === args?.firstOrNull()
+                        "toString" -> "SynthNetGoStopCallback"
+                        else -> null
+                    }
+                }
+                for (m in tm.javaClass.methods) {
+                    if (m.name != "stopTethering") continue
+                    val types = m.parameterTypes
+                    try {
+                        when {
+                            types.size == 3 && requestClass != null && types[0] == requestClass && types[1] == Executor::class.java ->
+                                m.invoke(tm, tetheringRequest(requestClass), executor, listener)
+                            types.size == 2 && types[0] == Executor::class.java ->
+                                m.invoke(tm, executor, listener)
+                            else -> continue
+                        }
+                        if (latch.await(10, TimeUnit.SECONDS)) {
+                            return if (outcome.get() == 0) true to "Phone hotspot is off."
+                            else false to "The phone could not turn off the hotspot. Turn it off in hotspot settings."
+                        }
+                    } catch (_: Throwable) { }
+                }
+            }
+            // Older Android 11 hidden API: stopTethering(int) or stopTethering(int, String).
+            for (m in tm.javaClass.methods) {
+                if (m.name != "stopTethering") continue
+                val types = m.parameterTypes
+                try {
+                    if (types.size == 1 && types[0] == Int::class.javaPrimitiveType) {
+                        m.invoke(tm, 0)
+                        return true to "Phone hotspot is off."
+                    }
+                    if (types.size == 2 && types[0] == Int::class.javaPrimitiveType && types[1] == String::class.java) {
+                        m.invoke(tm, 0, packageName)
+                        return true to "Phone hotspot is off."
+                    }
+                } catch (_: Throwable) { }
+            }
+            false to "This phone does not let the app turn off the hotspot. Turn it off in hotspot settings."
+        } catch (_: Throwable) {
+            false to "This phone does not let the app turn off the hotspot. Turn it off in hotspot settings."
+        }
+    }
+
+    // ---------- Phone hotspot status, security and internet source (reflection for hidden APIs) ----------
+
+    // Wi-Fi hotspot (Soft AP) state: 13 on, 12 starting, 11 off, 10 stopping, 14 failed, -1 unknown.
+    private fun wifiApState(): Int {
+        return try {
+            val wifi = getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return -1
+            (wifi.javaClass.getMethod("getWifiApState").invoke(wifi) as? Int) ?: -1
+        } catch (_: Throwable) { -1 }
+    }
+
+    private fun connectivityTethering(): Boolean? {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+            cm.javaClass.getMethod("isActiveNetworkTethering").invoke(cm) as? Boolean
+        } catch (_: Throwable) { null }
+    }
+
+    private fun apInterfaceUp(): Boolean = try {
+        var found = false
+        val nis = NetworkInterface.getNetworkInterfaces()
+        while (nis != null && nis.hasMoreElements()) {
+            val nif = nis.nextElement()
+            if (!nif.isUp || nif.isLoopback) continue
+            val n = nif.name.lowercase()
+            val looksAp = n.startsWith("ap") || n.startsWith("uap") || n.contains("softap") || n.contains("swlan")
+            if (looksAp && nif.inetAddresses.hasMoreElements()) { found = true; break }
+        }
+        found
+    } catch (_: Throwable) { false }
+
+    // 1 = hotspot on, 0 = hotspot off, -1 = could not detect.
+    private fun readHotspotOn(): Int {
+        val ap = wifiApState()
+        if (ap == 12 || ap == 13) return 1
+        if (ap == 10 || ap == 11 || ap == 14) return 0
+        connectivityTethering()?.let { return if (it) 1 else 0 }
+        if (tetherEventState == 1) return 1
+        if (tetherEventState == 2) return 0
+        if (apInterfaceUp()) return 1
+        return -1
+    }
+
+    // Listen for tethering changes so the dashboard status can update at once.
+    private fun registerTetheringEvents() {
+        try {
+            val tm = getSystemService("tethering") ?: return
+            val cbClass = Class.forName("android.net.TetheringManager\$TetheringEventCallback")
+            val proxy = Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { proxy, method, args ->
+                when (method.name) {
+                    "onTetheringStarted" -> { tetherEventState = 1; sendHotspotRefresh() }
+                    "onTetheringStopped" -> { tetherEventState = 2; sendHotspotRefresh() }
+                    "onTetheringFailed" -> { sendHotspotRefresh() }
+                    "onTetheredInterfacesChanged" -> {
+                        val set = args?.firstOrNull() as? Collection<*>
+                        if (set != null) tetherEventState = if (set.isEmpty()) 2 else 1
+                        sendHotspotRefresh()
+                    }
+                    "hashCode" -> System.identityHashCode(proxy)
+                    "equals" -> proxy === args?.firstOrNull()
+                    "toString" -> "SynthNetGoTetheringEvents"
+                    else -> null
+                }
+            }
+            tm.javaClass.getMethod("registerTetheringEventCallback", Executor::class.java, cbClass).invoke(tm, Executor { it.run() }, proxy)
+            tetherEventCallback = proxy
+        } catch (_: Throwable) { }
+    }
+
+    // What internet connection this phone uses now: wifi, mobile, ethernet, none or unknown.
+    private fun internetSource(): String {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return "unknown"
+            val net = cm.activeNetwork
+            val caps = if (net != null) cm.getNetworkCapabilities(net) else null
+            when {
+                caps == null -> "none"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> {
+                    var result = "unknown"
+                    for (n in cm.allNetworks) {
+                        val c = cm.getNetworkCapabilities(n) ?: continue
+                        if (c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                        if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) result = "wifi"
+                        else if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && result != "wifi") result = "mobile"
+                        else if (c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) && result == "unknown") result = "ethernet"
+                    }
+                    result
+                }
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "none"
+                else -> "unknown"
+            }
+        } catch (_: Throwable) { "unknown" }
+    }
+
+    // Can this phone use Wi-Fi and the hotspot at the same time: yes, no or unknown.
+    private fun wifiSharingSupport(): String {
+        return try {
+            val wifi = getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "unknown"
+            val names = listOf("isStaApConcurrencySupported", "isStaBridgedApConcurrencySupported")
+            var known = false
+            var supported = false
+            for (name in names) {
+                try {
+                    val r = wifi.javaClass.getMethod(name).invoke(wifi) as? Boolean
+                    if (r != null) { known = true; if (r) supported = true }
+                } catch (_: Throwable) { }
+            }
+            when { !known -> "unknown"; supported -> "yes"; else -> "no" }
+        } catch (_: Throwable) { "unknown" }
     }
 
     // Best address for clients on this phone's hotspot: the hotspot interface first, then Wi-Fi.
@@ -271,21 +614,46 @@ class AdminActivity : ComponentActivity() {
         return String.format("%d.%d.%d.%d", ip and 0xff, (ip shr 8) and 0xff, (ip shr 16) and 0xff, (ip shr 24) and 0xff)
     }
 
-    // Phone hotspot name and password for the client poster. Many phones hide these; the operator can type them.
-    private fun readSoftAp(): Pair<String, String> {
+    // Phone hotspot name, password and security type. Many phones hide these; the operator can type them.
+    // security: 0 open, 1 WPA2, 2 WPA2/WPA3, 3 WPA3, 4/5 enhanced open, -1 unknown.
+    private fun readSoftAp(): Triple<String, String, Int> {
         return try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "" to ""
-            val wifi = getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "" to ""
-            val cfg = wifi.javaClass.getMethod("getSoftApConfiguration").invoke(wifi) ?: return "" to ""
-            val ssid = try { cfg.javaClass.getMethod("getSsid").invoke(cfg) as? String ?: "" } catch (_: Throwable) { "" }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Triple("", "", -1)
+            val wifi = getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return Triple("", "", -1)
+            val cfg = wifi.javaClass.getMethod("getSoftApConfiguration").invoke(wifi) ?: return Triple("", "", -1)
+            var ssid = try { cfg.javaClass.getMethod("getSsid").invoke(cfg) as? String ?: "" } catch (_: Throwable) { "" }
+            if (ssid.isEmpty()) {
+                try { ssid = cfg.javaClass.getMethod("getWifiSsid").invoke(cfg)?.toString() ?: "" } catch (_: Throwable) { }
+            }
             val pass = try { cfg.javaClass.getMethod("getPassphrase").invoke(cfg) as? String ?: "" } catch (_: Throwable) { "" }
-            ssid to pass
-        } catch (_: Throwable) { "" to "" }
+            val sec = try { (cfg.javaClass.getMethod("getSecurityType").invoke(cfg) as? Int) ?: -1 } catch (_: Throwable) { -1 }
+            Triple(ssid.trim('"'), pass, sec)
+        } catch (_: Throwable) { Triple("", "", -1) }
     }
 
     fun phoneHotspotName(): String = readSoftAp().first
 
     fun phoneHotspotPassword(): String = readSoftAp().second
+
+    // One JSON snapshot for the dashboard: on/off, security, internet source and Wi-Fi sharing.
+    fun phoneHotspotInfo(): String {
+        val (ssid, pass, sec) = readSoftAp()
+        val on = readHotspotOn()
+        val info = JSONObject()
+        info.put("on", if (on == -1) JSONObject.NULL else on == 1)
+        info.put("known", on != -1)
+        info.put("ssid", ssid)
+        info.put("password", pass)
+        info.put("security", sec)
+        info.put("source", internetSource())
+        info.put("wifiOn", isWifiEnabled())
+        info.put("wifiSharing", wifiSharingSupport())
+        info.put("canStart", Build.VERSION.SDK_INT in Build.VERSION_CODES.R until 36)
+        info.put("writeSettings", canWriteSettings())
+        info.put("permissions", hasHotspotPermissions())
+        info.put("sdk", Build.VERSION.SDK_INT)
+        return info.toString()
+    }
 
     private fun neededHotspotPermissions(): Array<String> {
         val list = mutableListOf<String>()
@@ -340,6 +708,19 @@ class AdminActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun stopPhoneHotspot() {
+            activity.runOnUiThread { activity.stopPhoneHotspot() }
+        }
+
+        @JavascriptInterface
+        fun hotspotInfo(): String = activity.phoneHotspotInfo()
+
+        @JavascriptInterface
+        fun openInternetSettings() {
+            activity.runOnUiThread { activity.openInternetSettings() }
+        }
+
+        @JavascriptInterface
         fun copyToClipboard(text: String): Boolean {
             return try {
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
@@ -373,6 +754,7 @@ class AdminActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun portalIpAddress(): String = activity.portalIpAddress()
+
 
         @JavascriptInterface
         fun hasHotspotPermission(): Boolean = activity.hasHotspotPermissions()
