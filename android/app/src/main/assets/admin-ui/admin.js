@@ -650,16 +650,22 @@
         hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Phone controls work only inside the SynthNetGo app.'));
         return;
       }
-      api('/hotspot').then((d) => {
-        const active = !!d.active;
-        const m = el('span', 'status-mark ' + (active ? 'is-on' : 'is-muted'), active ? '✓' : '·');
-        const body = el('span');
-        body.append(el('span', 'status-label', 'Local-only hotspot'));
-        body.append(el('span', 'status-hint', active ? (' — on' + (d.ssid ? ' · ' + d.ssid : '')) : ' — off (test mode, no internet)'));
-        hotspotLine.replaceChildren(m, body);
-      }).catch(() => {
+      // Only call the admin API when signed in. On the password screen there is no token,
+      // so calling it returned 401, ran lock() and cleared the password the operator was typing.
+      if (token) {
+        api('/hotspot').then((d) => {
+          const active = !!d.active;
+          const m = el('span', 'status-mark ' + (active ? 'is-on' : 'is-muted'), active ? '✓' : '·');
+          const body = el('span');
+          body.append(el('span', 'status-label', 'Local-only hotspot'));
+          body.append(el('span', 'status-hint', active ? (' — on' + (d.ssid ? ' · ' + d.ssid : '')) : ' — off (test mode, no internet)'));
+          hotspotLine.replaceChildren(m, body);
+        }).catch(() => {
+          hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Local-only hotspot'));
+        });
+      } else {
         hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Local-only hotspot'));
-      });
+      }
     }
     const startBtn = $('startHotspotBtn');
     const setStartBusy = (busy) => { if (startBtn) startBtn.disabled = busy; };
