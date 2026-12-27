@@ -34,6 +34,7 @@ import com.synthnetgo.server.PortalServer
 import com.synthnetgo.service.PortalVpnService
 import org.json.JSONObject
 import java.lang.reflect.Proxy
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
@@ -655,6 +656,199 @@ class AdminActivity : ComponentActivity() {
         return info.toString()
     }
 
+    // ---------- App update (sense a new release and install the APK) ----------
+
+    fun appVersion(): String = try { BuildConfig.VERSION_NAME } catch (_: Throwable) { "0.0.0" }
+
+    private fun updateDir(): File = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
+
+    fun updateApkFile(): File = File(updateDir(), "synthnetgo-update.apk")
+
+    fun canInstallPackages(): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) packageManager.canRequestPackageInstalls() else true
+    } catch (_: Throwable) { false }
+
+    fun requestInstallPermission() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+        } catch (_: Exception) { }
+    }
+
+    fun checkAppUpdate() {
+        Thread {
+            val json = try {
+                checkAppUpdateSync()
+            } catch (t: Throwable) {
+                org.json.JSONObject().put("current", appVersion()).put("error", t.toString()).toString()
+            }
+            val quoted = try { org.json.JSONObject.quote(json) } catch (_: Throwable) { "\"\"" }
+            val js = "window.__synthUpdateCheckResult && window.__synthUpdateCheckResult($quoted)"
+            runOnUiThread { try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { } }
+        }.start()
+    }
+
+    private fun checkAppUpdateSync(): String {
+        val current = appVersion()
+        val result = org.json.JSONObject()
+        result.put("current", current)
+        result.put("latest", org.json.JSONObject.NULL)
+        result.put("updateAvailable", false)
+        try {
+            val conn = java.net.URL("https://api.github.com/repos/anonymikey/SYNTHNET-DESKTOP/releases?per_page=30").openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            conn.setRequestProperty("User-Agent", "SynthNetGo/$current")
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val arr = org.json.JSONArray(text)
+                var best: org.json.JSONObject? = null
+                var bestTime = 0L
+                for (i in 0 until arr.length()) {
+                    val r = arr.optJSONObject(i) ?: continue
+                    val tag = r.optString("tag_name", "")
+                    if (!tag.startsWith("synthnetgo-v", ignoreCase = true)) continue
+                    if (r.optBoolean("draft", false)) continue
+                    val published = r.optString("published_at", r.optString("created_at", ""))
+                    val t = try { java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(published)?.time ?: 0L } catch (_: Throwable) { 0L }
+                    if (t >= bestTime) { bestTime = t; best = r }
+                }
+                if (best != null) {
+                    val tag = best.optString("tag_name", "")
+                    val latestVer = tag.removePrefix("synthnetgo-v").removePrefix("v")
+                    val assets = best.optJSONArray("assets")
+                    var apkUrl = ""
+                    var apkName = ""
+                    var apkSize = 0L
+                    if (assets != null) {
+                        for (i in 0 until assets.length()) {
+                            val a = assets.optJSONObject(i) ?: continue
+                            val name = a.optString("name", "")
+                            if (name.endsWith(".apk", ignoreCase = true)) {
+                                apkUrl = a.optString("browser_download_url", "")
+                                apkName = name
+                                apkSize = a.optLong("size", 0)
+                                break
+                            }
+                        }
+                    }
+                    val latestObj = org.json.JSONObject()
+                    latestObj.put("version", latestVer)
+                    latestObj.put("tag", tag)
+                    latestObj.put("name", best.optString("name", tag))
+                    latestObj.put("publishedAt", best.optString("published_at", ""))
+                    latestObj.put("notes", best.optString("body", "").take(4000))
+                    latestObj.put("downloadUrl", apkUrl)
+                    latestObj.put("fileName", apkName)
+                    latestObj.put("size", apkSize)
+                    result.put("latest", latestObj)
+                    result.put("updateAvailable", compareVersions(latestVer, current) > 0 && apkUrl.isNotEmpty())
+                    result.put("releaseUrl", best.optString("html_url", ""))
+                }
+            }
+            conn.disconnect()
+        } catch (t: Throwable) {
+            result.put("error", t.toString())
+        }
+        return result.toString()
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split('.').map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
+        val pb = b.split('.').map { it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 }
+        val n = maxOf(pa.size, pb.size)
+        for (i in 0 until n) {
+            val x = pa.getOrElse(i) { 0 }
+            val y = pb.getOrElse(i) { 0 }
+            if (x != y) return x - y
+        }
+        return 0
+    }
+
+    fun downloadUpdate(url: String) {
+        if (url.isBlank()) { sendUpdateError("No download link for this release."); return }
+        Thread {
+            try {
+                sendUpdateStatus("Downloading update…")
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.instanceFollowRedirects = true
+                conn.setRequestProperty("User-Agent", "SynthNetGo/" + appVersion())
+                val total = conn.contentLengthLong
+                val input = conn.inputStream
+                val file = updateApkFile()
+                file.parentFile?.mkdirs()
+                if (file.exists()) file.delete()
+                val out = java.io.FileOutputStream(file)
+                val buf = ByteArray(8192)
+                var downloaded = 0L
+                var read: Int
+                while (input.read(buf).also { read = it } != -1) {
+                    out.write(buf, 0, read)
+                    downloaded += read
+                    if (total > 0) {
+                        val pct = ((downloaded * 100) / total).toInt()
+                        sendUpdateProgress(pct, downloaded, total)
+                    }
+                }
+                out.flush(); out.close(); input.close(); conn.disconnect()
+                sendUpdateReady(file.absolutePath, downloaded)
+            } catch (t: Throwable) {
+                sendUpdateError(t.message ?: "Download failed.")
+            }
+        }.start()
+    }
+
+    fun installUpdate() {
+        runOnUiThread {
+            try {
+                val file = updateApkFile()
+                if (!file.exists() || file.length() == 0L) { sendUpdateError("Download the update first."); return@runOnUiThread }
+                if (!canInstallPackages()) { requestInstallPermission(); sendUpdateError("Allow SynthNetGo to install apps, then tap Install again."); return@runOnUiThread }
+                val uri = try {
+                    androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                } catch (t: Throwable) {
+                    sendUpdateError("Could not prepare the update file. Download it again."); return@runOnUiThread
+                }
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(intent)
+                } catch (t: Throwable) {
+                    sendUpdateError("No app can open the installer. Install the downloaded APK from your files app."); return@runOnUiThread
+                }
+                sendUpdateStatus("Opened the installer. Follow the prompts to finish the update.")
+            } catch (t: Throwable) {
+                sendUpdateError(t.message ?: "Could not open the installer.")
+            }
+        }
+    }
+
+    private fun sendUpdateStatus(message: String) {
+        val js = "window.__synthUpdateStatus && window.__synthUpdateStatus(${org.json.JSONObject.quote(message)})"
+        runOnUiThread { try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { } }
+    }
+    private fun sendUpdateProgress(pct: Int, downloaded: Long, total: Long) {
+        val js = "window.__synthUpdateProgress && window.__synthUpdateProgress($pct, $downloaded, $total)"
+        runOnUiThread { try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { } }
+    }
+    private fun sendUpdateReady(path: String, size: Long) {
+        val js = "window.__synthUpdateReady && window.__synthUpdateReady(${org.json.JSONObject.quote(path)}, $size)"
+        runOnUiThread { try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { } }
+    }
+    private fun sendUpdateError(message: String) {
+        val js = "window.__synthUpdateError && window.__synthUpdateError(${org.json.JSONObject.quote(message)})"
+        runOnUiThread { try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { } }
+    }
+
     private fun neededHotspotPermissions(): Array<String> {
         val list = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) list.add(Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -762,6 +956,31 @@ class AdminActivity : ComponentActivity() {
         @JavascriptInterface
         fun requestHotspotPermission() {
             activity.runOnUiThread { activity.requestHotspotPermission() }
+        }
+
+        @JavascriptInterface
+        fun appVersion(): String = activity.appVersion()
+
+        @JavascriptInterface
+        fun checkAppUpdate() { activity.checkAppUpdate() }
+
+        @JavascriptInterface
+        fun downloadUpdate(url: String) {
+            activity.runOnUiThread { } // no-op; starts background below
+            activity.downloadUpdate(url)
+        }
+
+        @JavascriptInterface
+        fun installUpdate() {
+            activity.runOnUiThread { activity.installUpdate() }
+        }
+
+        @JavascriptInterface
+        fun canInstallPackages(): Boolean = activity.canInstallPackages()
+
+        @JavascriptInterface
+        fun requestInstallPermission() {
+            activity.runOnUiThread { activity.requestInstallPermission() }
         }
     }
 }

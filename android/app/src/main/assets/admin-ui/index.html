@@ -107,6 +107,28 @@
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statHot" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Hotspot</p></div>
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statGate" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Internet gate</p></div>
     </div>
+    <!-- App update -->
+    <section id="updateSection" class="rounded-2xl bg-slate-900 border border-cyan-400/25 p-5 space-y-3" aria-labelledby="updateTitle">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="section-kicker">APP · UPDATE</p>
+          <h2 id="updateTitle" class="font-semibold">App version</h2>
+          <p class="text-xs text-slate-400">Current version: <strong id="appVersionNow">…</strong>. Check for a newer SynthNetGo release.</p>
+        </div>
+        <span id="updatePill" class="status-pill is-checking">CHECKING</span>
+      </div>
+      <p id="updateMsg" class="text-sm text-slate-300">Checking for updates…</p>
+      <div id="updateProgressWrap" class="hidden space-y-1">
+        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800"><div id="updateProgressBar" class="h-full bg-cyan-400 transition-all" style="width:0%"></div></div>
+        <p id="updateProgressText" class="text-xs text-slate-400"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="updateCheckBtn" class="btn btn-ghost" type="button">Check for update</button>
+        <button id="updateDownloadBtn" class="btn btn-cyan hidden" type="button">Download update</button>
+        <button id="updateInstallBtn" class="btn btn-emerald hidden" type="button">Install now</button>
+        <button id="updateOpenBtn" class="btn btn-ghost hidden" type="button">Open download page</button>
+      </div>
+    </section>
     <!-- Share internet: phone hotspot + portal VPN + portal link -->
     <section id="hotspotSection" class="share-card rounded-2xl bg-slate-900 border border-emerald-400/25 p-5 space-y-4" aria-labelledby="shareTitle">
       <div class="share-head">

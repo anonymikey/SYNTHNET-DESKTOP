@@ -702,6 +702,105 @@
       section.querySelectorAll('[data-native-only]').forEach((n) => { n.disabled = true; });
       $('deviceMsg').textContent = 'Phone controls work only inside the SynthNetGo app.';
     }
+    /* ---------- App update ---------- */
+    const updatePill = $('updatePill');
+    const updateMsg = $('updateMsg');
+    const updateProgressWrap = $('updateProgressWrap');
+    const updateProgressBar = $('updateProgressBar');
+    const updateProgressText = $('updateProgressText');
+    const updateCheckBtn = $('updateCheckBtn');
+    const updateDownloadBtn = $('updateDownloadBtn');
+    const updateInstallBtn = $('updateInstallBtn');
+    const updateOpenBtn = $('updateOpenBtn');
+    const appVersionNow = $('appVersionNow');
+    let updateState = { current: '', latest: null, available: false, downloadUrl: '', releaseUrl: '' };
+    function setUpdatePill(text, cls) { if (updatePill) { updatePill.textContent = text; updatePill.className = 'status-pill ' + cls; } }
+    function setUpdateMsg(text) { if (updateMsg) updateMsg.textContent = text; }
+    function showUpdateButtons() {
+      if (updateDownloadBtn) updateDownloadBtn.classList.toggle('hidden', !updateState.available || !updateState.downloadUrl);
+      if (updateInstallBtn) updateInstallBtn.classList.toggle('hidden', true);
+      if (updateOpenBtn) updateOpenBtn.classList.toggle('hidden', !updateState.releaseUrl);
+    }
+    function applyUpdateInfo(info) {
+      updateState.current = (info && info.current) || (native && native.appVersion ? native.appVersion() : '');
+      if (appVersionNow) appVersionNow.textContent = updateState.current || 'unknown';
+      const latest = info && info.latest;
+      updateState.latest = latest || null;
+      updateState.available = !!(info && info.updateAvailable);
+      updateState.downloadUrl = (latest && latest.downloadUrl) || '';
+      updateState.releaseUrl = info && info.releaseUrl ? info.releaseUrl : (latest && latest.releaseUrl) || '';
+      if (info && info.error) {
+        setUpdatePill('OFFLINE', 'is-warn');
+        setUpdateMsg('Could not reach the release service. The app keeps running normally. Try again later.');
+      } else if (updateState.available) {
+        setUpdatePill('UPDATE READY', 'is-warn');
+        const ver = (latest && latest.version) ? ('v' + latest.version) : 'a newer release';
+        setUpdateMsg('A new version ' + ver + ' is available. Review it, then download and install. Your local settings and data are kept during the update.');
+        if (updateOpenBtn) updateOpenBtn.onclick = () => { if (updateState.releaseUrl) window.open(updateState.releaseUrl, '_blank', 'noopener,noreferrer'); };
+      } else {
+        setUpdatePill('UP TO DATE', 'is-good');
+        setUpdateMsg('You are running the latest SynthNetGo release (v' + (updateState.current || '') + ').');
+      }
+      showUpdateButtons();
+    }
+    function checkForUpdate() {
+      setUpdatePill('CHECKING', 'is-checking');
+      setUpdateMsg('Checking for a newer release…');
+      if (updateCheckBtn) updateCheckBtn.disabled = true;
+      if (!native || !native.checkAppUpdate) {
+        setUpdatePill('BROWSER', 'is-warn');
+        setUpdateMsg('Update checks work only inside the SynthNetGo app.');
+        if (updateCheckBtn) updateCheckBtn.disabled = false;
+        return;
+      }
+      try { native.checkAppUpdate(); } catch (e) { window.__synthUpdateError('Could not start the update check.'); if (updateCheckBtn) updateCheckBtn.disabled = false; }
+      setTimeout(() => { if (updateCheckBtn && updateCheckBtn.disabled) updateCheckBtn.disabled = false; }, 20000);
+    }
+    window.__synthUpdateCheckResult = (raw) => {
+      let info = null;
+      try { info = JSON.parse(raw || '{}'); } catch (e) { info = {}; }
+      applyUpdateInfo(info);
+      if (updateCheckBtn) updateCheckBtn.disabled = false;
+    };
+    window.__synthUpdateStatus = (message) => { setUpdateMsg(message || 'Working…'); };
+    window.__synthUpdateProgress = (pct, downloaded, total) => {
+      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
+      if (updateProgressBar) updateProgressBar.style.width = (pct || 0) + '%';
+      if (updateProgressText) {
+        const mb = (n) => (Number(n) / (1024*1024)).toFixed(1);
+        updateProgressText.textContent = (pct || 0) + '% · ' + mb(downloaded) + ' MB of ' + mb(total) + ' MB';
+      }
+    };
+    window.__synthUpdateReady = (path, size) => {
+      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
+      if (updateProgressBar) updateProgressBar.style.width = '100%';
+      if (updateProgressText) updateProgressText.textContent = 'Download complete. Tap Install now to finish the update.';
+      setUpdatePill('READY TO INSTALL', 'is-good');
+      setUpdateMsg('The update is downloaded. Tap Install now, then follow the prompts. Your data is kept.');
+      if (updateDownloadBtn) updateDownloadBtn.classList.add('hidden');
+      if (updateInstallBtn) {
+        updateInstallBtn.classList.remove('hidden');
+        updateInstallBtn.onclick = () => { try { if (native && native.installUpdate) native.installUpdate(); } catch (e) {} };
+      }
+    };
+    window.__synthUpdateError = (message) => {
+      setUpdatePill('ERROR', 'is-warn');
+      setUpdateMsg(message || 'Something went wrong.');
+      if (updateProgressWrap) updateProgressWrap.classList.add('hidden');
+    };
+    if (updateCheckBtn) updateCheckBtn.onclick = () => checkForUpdate();
+    if (updateDownloadBtn) updateDownloadBtn.onclick = () => {
+      if (!updateState.downloadUrl) return;
+      setUpdateMsg('Starting download…');
+      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
+      if (updateProgressBar) updateProgressBar.style.width = '0%';
+      try { if (native && native.downloadUpdate) native.downloadUpdate(updateState.downloadUrl); } catch (e) { window.__synthUpdateError('Could not start the download.'); }
+    };
+    if (appVersionNow) appVersionNow.textContent = (native && native.appVersion) ? native.appVersion() : 'unknown';
+    if (native) {
+      setTimeout(checkForUpdate, 1200);
+    }
+
     const copyBtn = $('copyPortalLinkBtn');
     if (copyBtn) copyBtn.onclick = async () => {
       const url = portalUrl();
