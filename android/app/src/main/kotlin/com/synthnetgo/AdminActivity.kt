@@ -349,8 +349,8 @@ class AdminActivity : ComponentActivity() {
             if (requestClass != null) {
                 val builderClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder") }
                     .getOrNull() ?: Class.forName("android.net.TetheringRequest\$Builder")
-                val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
-                requestArg = builderClass.getMethod("build").invoke(builder)
+                val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)!!
+                requestArg = builderClass.getMethod("build").invoke(builder)!!
                 startMethod = tm.javaClass.getMethod("startTethering", requestClass, Executor::class.java, callbackClass)
             } else {
                 requestArg = 0
@@ -385,11 +385,11 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
-    private fun tetheringRequest(requestClass: Class<*>): Any {
+    private fun tetheringRequest(): Any {
         val builderClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder") }
             .getOrNull() ?: Class.forName("android.net.TetheringRequest\$Builder")
-        val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)
-        return builderClass.getMethod("build").invoke(builder)
+        val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)!!
+        return builderClass.getMethod("build").invoke(builder)!!
     }
 
     // Turn off the phone hotspot. Uses hidden TetheringManager methods; the phone may refuse.
@@ -420,7 +420,7 @@ class AdminActivity : ComponentActivity() {
                     try {
                         when {
                             types.size == 3 && requestClass != null && types[0] == requestClass && types[1] == Executor::class.java ->
-                                m.invoke(tm, tetheringRequest(requestClass), executor, listener)
+                                m.invoke(tm, tetheringRequest(), executor, listener)
                             types.size == 2 && types[0] == Executor::class.java ->
                                 m.invoke(tm, executor, listener)
                             else -> continue
@@ -965,15 +965,10 @@ class AdminActivity : ComponentActivity() {
         fun checkAppUpdate() { activity.checkAppUpdate() }
 
         @JavascriptInterface
-        fun downloadUpdate(url: String) {
-            activity.runOnUiThread { } // no-op; starts background below
-            activity.downloadUpdate(url)
-        }
+        fun downloadUpdate(url: String) { activity.downloadUpdate(url) }
 
         @JavascriptInterface
-        fun installUpdate() {
-            activity.runOnUiThread { activity.installUpdate() }
-        }
+        fun installUpdate() { activity.installUpdate() }
 
         @JavascriptInterface
         fun canInstallPackages(): Boolean = activity.canInstallPackages()
