@@ -50,7 +50,9 @@
             android:name=".AdminActivity"
             android:exported="false"
             android:label="Admin dashboard"
-            android:theme="@style/Theme.SynthNetGo" />
+            android:theme="@style/Theme.SynthNetGo"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".PortalService"

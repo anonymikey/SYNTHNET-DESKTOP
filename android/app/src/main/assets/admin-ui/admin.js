@@ -713,11 +713,34 @@
     const updateInstallBtn = $('updateInstallBtn');
     const updateOpenBtn = $('updateOpenBtn');
     const appVersionNow = $('appVersionNow');
+    const banner = $('updateBanner');
+    const bannerMsg = $('updateBannerMsg');
+    const bannerProgressWrap = $('updateBannerProgressWrap');
+    const bannerProgressBar = $('updateBannerProgressBar');
+    const bannerProgressText = $('updateBannerProgressText');
+    const bannerNowBtn = $('updateBannerNow');
+    const bannerLaterBtn = $('updateBannerLater');
     let updateState = { current: '', latest: null, available: false, downloadUrl: '', releaseUrl: '' };
     function setUpdatePill(text, cls) { if (updatePill) { updatePill.textContent = text; updatePill.className = 'status-pill ' + cls; } }
     function setUpdateMsg(text) { if (updateMsg) updateMsg.textContent = text; }
+    function setBannerMsg(text) { if (bannerMsg) bannerMsg.textContent = text; }
+    function showBanner() { if (banner) banner.classList.remove('hidden'); }
+    function hideBanner() { if (banner) banner.classList.add('hidden'); }
+    function showProgress(pct, downloaded, total) {
+      const safe = Math.max(1, Math.min(100, pct || 0));
+      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
+      if (updateProgressBar) updateProgressBar.style.width = safe + '%';
+      if (bannerProgressWrap) bannerProgressWrap.classList.remove('hidden');
+      if (bannerProgressBar) bannerProgressBar.style.width = safe + '%';
+      if (updateProgressText || bannerProgressText) {
+        const mb = (n) => (Number(n) / (1024*1024)).toFixed(1);
+        const txt = safe + '% · ' + mb(downloaded) + ' MB of ' + mb(total) + ' MB';
+        if (updateProgressText) updateProgressText.textContent = txt;
+        if (bannerProgressText) bannerProgressText.textContent = txt;
+      }
+    }
     function showUpdateButtons() {
-      if (updateDownloadBtn) updateDownloadBtn.classList.toggle('hidden', !updateState.available || !updateState.downloadUrl);
+      if (updateDownloadBtn) updateDownloadBtn.classList.toggle('hidden', true);
       if (updateInstallBtn) updateInstallBtn.classList.toggle('hidden', true);
       if (updateOpenBtn) updateOpenBtn.classList.toggle('hidden', !updateState.releaseUrl);
     }
@@ -732,14 +755,19 @@
       if (info && info.error) {
         setUpdatePill('OFFLINE', 'is-warn');
         setUpdateMsg('Could not reach the release service. The app keeps running normally. Try again later.');
+        hideBanner();
       } else if (updateState.available) {
         setUpdatePill('UPDATE READY', 'is-warn');
         const ver = (latest && latest.version) ? ('v' + latest.version) : 'a newer release';
-        setUpdateMsg('A new version ' + ver + ' is available. Review it, then download and install. Your local settings and data are kept during the update.');
+        const message = 'A new version ' + ver + ' is available. Your settings and data are kept during the update.';
+        setUpdateMsg(message);
+        setBannerMsg('SynthNetGo ' + ver + ' is ready. Tap Update now to download and install it. Your settings and data are kept.');
         if (updateOpenBtn) updateOpenBtn.onclick = () => { if (updateState.releaseUrl) window.open(updateState.releaseUrl, '_blank', 'noopener,noreferrer'); };
+        showBanner();
       } else {
         setUpdatePill('UP TO DATE', 'is-good');
         setUpdateMsg('You are running the latest SynthNetGo release (v' + (updateState.current || '') + ').');
+        hideBanner();
       }
       showUpdateButtons();
     }
@@ -756,46 +784,57 @@
       try { native.checkAppUpdate(); } catch (e) { window.__synthUpdateError('Could not start the update check.'); if (updateCheckBtn) updateCheckBtn.disabled = false; }
       setTimeout(() => { if (updateCheckBtn && updateCheckBtn.disabled) updateCheckBtn.disabled = false; }, 20000);
     }
+    function startUpdateDownload() {
+      if (!updateState.downloadUrl) return;
+      if (native && native.canInstallPackages && !native.canInstallPackages()) {
+        try { native.requestInstallPermission(); } catch (e) {}
+        setUpdatePill('PERMISSION', 'is-warn');
+        setUpdateMsg('Allow SynthNetGo to install apps in the settings that opened, then tap Update now again.');
+        setBannerMsg('Allow SynthNetGo to install apps in the settings that opened, then tap Update now again.');
+        return;
+      }
+      setUpdatePill('DOWNLOADING', 'is-checking');
+      setUpdateMsg('Downloading update… 0%');
+      setBannerMsg('Downloading update… 0%');
+      if (updateProgressBar) updateProgressBar.style.width = '0%';
+      if (bannerProgressBar) bannerProgressBar.style.width = '0%';
+      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
+      if (bannerProgressWrap) bannerProgressWrap.classList.remove('hidden');
+      try { if (native && native.downloadUpdate) native.downloadUpdate(updateState.downloadUrl); } catch (e) { window.__synthUpdateError('Could not start the download.'); }
+    }
     window.__synthUpdateCheckResult = (raw) => {
       let info = null;
       try { info = JSON.parse(raw || '{}'); } catch (e) { info = {}; }
       applyUpdateInfo(info);
       if (updateCheckBtn) updateCheckBtn.disabled = false;
     };
-    window.__synthUpdateStatus = (message) => { setUpdateMsg(message || 'Working…'); };
+    window.__synthUpdateStatus = (message) => { setUpdateMsg(message || 'Working…'); setBannerMsg(message || 'Working…'); };
     window.__synthUpdateProgress = (pct, downloaded, total) => {
-      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
-      if (updateProgressBar) updateProgressBar.style.width = (pct || 0) + '%';
-      if (updateProgressText) {
-        const mb = (n) => (Number(n) / (1024*1024)).toFixed(1);
-        updateProgressText.textContent = (pct || 0) + '% · ' + mb(downloaded) + ' MB of ' + mb(total) + ' MB';
-      }
+      const safe = Math.max(1, Math.min(100, (pct || 0)));
+      showProgress(safe, downloaded, total);
     };
     window.__synthUpdateReady = (path, size) => {
-      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
-      if (updateProgressBar) updateProgressBar.style.width = '100%';
-      if (updateProgressText) updateProgressText.textContent = 'Download complete. Tap Install now to finish the update.';
-      setUpdatePill('READY TO INSTALL', 'is-good');
-      setUpdateMsg('The update is downloaded. Tap Install now, then follow the prompts. Your data is kept.');
-      if (updateDownloadBtn) updateDownloadBtn.classList.add('hidden');
-      if (updateInstallBtn) {
-        updateInstallBtn.classList.remove('hidden');
-        updateInstallBtn.onclick = () => { try { if (native && native.installUpdate) native.installUpdate(); } catch (e) {} };
-      }
+      showProgress(100, size, size);
+      setUpdatePill('INSTALLING', 'is-good');
+      setUpdateMsg('Download complete. Opening the installer… Your data is kept.');
+      setBannerMsg('Download complete. Opening the installer… Follow the prompts to finish.');
+      if (bannerNowBtn) bannerNowBtn.disabled = true;
+      setTimeout(() => {
+        try { if (native && native.installUpdate) native.installUpdate(); } catch (e) {}
+      }, 700);
     };
     window.__synthUpdateError = (message) => {
       setUpdatePill('ERROR', 'is-warn');
       setUpdateMsg(message || 'Something went wrong.');
+      setBannerMsg(message || 'Something went wrong.');
+      if (bannerProgressWrap) bannerProgressWrap.classList.add('hidden');
       if (updateProgressWrap) updateProgressWrap.classList.add('hidden');
+      if (bannerNowBtn) bannerNowBtn.disabled = false;
     };
     if (updateCheckBtn) updateCheckBtn.onclick = () => checkForUpdate();
-    if (updateDownloadBtn) updateDownloadBtn.onclick = () => {
-      if (!updateState.downloadUrl) return;
-      setUpdateMsg('Starting download…');
-      if (updateProgressWrap) updateProgressWrap.classList.remove('hidden');
-      if (updateProgressBar) updateProgressBar.style.width = '0%';
-      try { if (native && native.downloadUpdate) native.downloadUpdate(updateState.downloadUrl); } catch (e) { window.__synthUpdateError('Could not start the download.'); }
-    };
+    if (updateDownloadBtn) updateDownloadBtn.onclick = () => startUpdateDownload();
+    if (bannerNowBtn) bannerNowBtn.onclick = () => startUpdateDownload();
+    if (bannerLaterBtn) bannerLaterBtn.onclick = () => hideBanner();
     if (appVersionNow) appVersionNow.textContent = (native && native.appVersion) ? native.appVersion() : 'unknown';
     if (native) {
       setTimeout(checkForUpdate, 1200);
