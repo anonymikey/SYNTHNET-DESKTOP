@@ -589,10 +589,11 @@
       const sec = Number(info.security);
       const secLabel = SECURITY_LABELS[sec] || 'Could not read';
       const secGood = sec === 1 || sec === 2 || sec === 3;
+      const noPassword = sec === 0 || sec === 4 || sec === 5;
       const src = info.source || 'unknown';
       const shareLabel = info.wifiSharing === 'yes' ? 'Wi-Fi + hotspot together' : info.wifiSharing === 'no' ? 'Wi-Fi sharing not supported' : 'Wi-Fi sharing unknown';
       facts.replaceChildren(
-        factRow('Security', secLabel, secGood ? 'good' : (sec === 0 || sec === 4 || sec === 5 ? 'bad' : 'warn')),
+        factRow('Security', secLabel, secGood ? 'good' : (noPassword ? '' : 'warn')),
         factRow('Internet source', SOURCE_LABELS[src] || 'Could not read', src === 'none' ? 'bad' : (src === 'wifi' && info.wifiSharing === 'no' ? 'warn' : 'good')),
         factRow('Wi-Fi', info.wifiOn ? 'On' : 'Off', info.wifiOn ? 'good' : ''),
         factRow('Phone can share Wi-Fi', shareLabel, info.wifiSharing === 'yes' ? 'good' : '')
@@ -607,10 +608,10 @@
         else if (!info.canStart) tip = 'Hotspot is OFF. This Android version blocks apps from starting the hotspot. Turn it on in phone settings or tap Start hotspot.';
         advice.append(adviceItem(tip, 'bad'));
       }
-      if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Good. Clients must enter the password before they can use your internet.', 'good'));
-      else if (sec === 0) advice.append(adviceItem('Hotspot security is Open (no password). Anyone nearby can join and use your data. In hotspot settings, set security to WPA2/WPA3-Personal with a password.', 'bad'));
-      else if (sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + '. It has no password. In hotspot settings, choose WPA2/WPA3-Personal with a password.', 'bad'));
-      else advice.append(adviceItem('The app could not read hotspot security. In hotspot settings, set security to WPA2/WPA3-Personal with a password.', 'warn'));
+      if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Good. Clients must enter the password before they can use your internet. You can change this in hotspot settings.', 'good'));
+      else if (sec === 0) advice.append(adviceItem('Hotspot security is Open (no password). Clients can join without a password, so they reach the portal easily. This is your business choice — keep it open or set a password in hotspot settings.', ''));
+      else if (sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + ' (no password). Clients join without a password. This is your business choice — keep it or set a password in hotspot settings.', ''));
+      else advice.append(adviceItem('The app could not read hotspot security. Choose the security you want in hotspot settings (open or WPA2/WPA3 with a password).', 'warn'));
       if (src === 'mobile') advice.append(adviceItem('Internet source is mobile data. Clients use your mobile data bundle.', 'good'));
       else if (src === 'wifi') {
         if (info.wifiSharing === 'yes') advice.append(adviceItem('Internet source is Wi-Fi. This phone can share Wi-Fi and hotspot at the same time, so clients can use your Wi-Fi.', 'good'));
@@ -618,7 +619,7 @@
         else advice.append(adviceItem('Internet source is Wi-Fi. If clients get no internet after the hotspot starts, switch the phone to mobile data (Internet settings).', 'warn'));
       } else if (src === 'ethernet') advice.append(adviceItem('Internet source is Ethernet (USB or LAN).', 'good'));
       else if (src === 'none') advice.append(adviceItem('This phone has no internet now. Turn on mobile data or connect to Wi-Fi.', 'bad'));
-      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients scan the QR code in Client poster or open the link to buy a package.', ''));
+      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients join the hotspot, then scan the QR code in Client poster or open the link to buy a package.', ''));
     }
     function refreshDeviceStatus() {
       const box = $('deviceStatus');
@@ -691,7 +692,7 @@
         try { if (native.stopPhoneHotspot) native.stopPhoneHotspot(); } catch (e) {}
         setTimeout(refreshDeviceStatus, 1500);
       };
-      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the hotspot and set security to WPA2/WPA3-Personal there.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the hotspot and choose the security you want there (open or WPA2/WPA3 with a password).'; setTimeout(refreshDeviceStatus, 1500); };
       $('internetSettingsBtn').onclick = () => { if (native.openInternetSettings) native.openInternetSettings(); else native.openWifiSettings(); $('deviceMsg').textContent = 'Opened internet settings. Choose Wi-Fi or mobile data as the internet source.'; setTimeout(refreshDeviceStatus, 1500); };
       $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting portal VPN… Allow the connection request.'; setTimeout(refreshDeviceStatus, 1500); };
       $('vpnStopBtn').onclick = () => { native.stopVpn(); $('deviceMsg').textContent = 'Portal VPN stopped.'; setTimeout(refreshDeviceStatus, 500); };
