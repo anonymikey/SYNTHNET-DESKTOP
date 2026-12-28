@@ -16,21 +16,32 @@ android {
         versionName = "0.0.24"
     }
 
+    // The signing key and passwords come from GitHub Actions secrets in CI.
+    // Local builds without these variables use the normal debug signing key.
+    val sharedKeyStore = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    val sharedStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val sharedKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val sharedKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val hasSharedSigning = sharedKeyStore != null && !sharedStorePassword.isNullOrEmpty() &&
+        !sharedKeyAlias.isNullOrEmpty() && !sharedKeyPassword.isNullOrEmpty()
+
     signingConfigs {
-        create("shared") {
-            storeFile = rootProject.file("keystore/synthnetgo-release.jks")
-            storePassword = "synthnetgo-release"
-            keyAlias = "synthnetgo"
-            keyPassword = "synthnetgo-release"
+        if (hasSharedSigning) {
+            create("shared") {
+                storeFile = file(sharedKeyStore!!)
+                storePassword = sharedStorePassword
+                keyAlias = sharedKeyAlias
+                keyPassword = sharedKeyPassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("shared")
+            if (hasSharedSigning) signingConfig = signingConfigs.getByName("shared")
         }
         release {
-            signingConfig = signingConfigs.getByName("shared")
+            if (hasSharedSigning) signingConfig = signingConfigs.getByName("shared")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

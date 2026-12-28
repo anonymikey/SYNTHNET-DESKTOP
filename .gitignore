@@ -23,3 +23,6 @@ android/build/
 coverage/
 playwright-report/
 test-results/
+
+# Local copy of the Android signing key for adding GitHub secrets; never commit
+signing-key-base64.txt
