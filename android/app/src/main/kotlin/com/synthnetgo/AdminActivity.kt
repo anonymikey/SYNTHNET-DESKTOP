@@ -832,5 +832,18 @@ class AdminActivity : ComponentActivity() {
                 done.await(2, TimeUnit.SECONDS) && ok.get() == 1
             } catch (_: Exception) { false }
         }
+
+        @JavascriptInterface
+        fun isRooted(): Boolean {
+            return try {
+                val process = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
+                val done = process.waitFor(5, TimeUnit.SECONDS)
+                if (!done) { try { process.destroy() } catch (_: Exception) { }; false }
+                else {
+                    val out = try { process.inputStream.bufferedReader().readText() } catch (_: Exception) { "" }
+                    process.exitValue() == 0 && out.contains("uid=0")
+                }
+            } catch (_: Exception) { false }
+        }
     }
 }

@@ -200,6 +200,50 @@
         </div>
       </details>
     </section>
+    <section id="rootSetupSection" class="rounded-2xl bg-slate-900 border border-amber-400/30 p-5 space-y-4" aria-labelledby="rootSetupTitle">
+      <div class="share-head">
+        <div>
+          <p class="section-kicker">ROOT · AUTO SIGN-IN</p>
+          <h2 id="rootSetupTitle" class="font-semibold">Turn on auto sign-in for clients</h2>
+          <p class="text-xs text-slate-400">With root, clients see the sign-in page by themselves when they join the paid hotspot. Without root, use the Client poster and share the link or QR code.</p>
+        </div>
+      </div>
+      <div class="root-steps space-y-3">
+        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+          <p class="text-sm font-semibold text-slate-200">What root gives you</p>
+          <p class="text-xs text-slate-400">Root lets SynthNetGo add network rules on the paid hotspot. Clients that join then get the sign-in page by themselves. They must keep mobile data off. Root does not remove the Wi-Fi proxy step after payment.</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+          <p class="text-sm font-semibold text-slate-200">What you need</p>
+          <ul class="text-xs text-slate-400 space-y-1 list-disc pl-5">
+            <li>A phone that can be rooted. Not every phone can be rooted. Back up your data first.</li>
+            <li>Magisk or KernelSU installed on the phone. These are root managers. They are free.</li>
+            <li>Root permission granted to SynthNetGo in Magisk or KernelSU.</li>
+          </ul>
+          <p class="text-xs text-amber-300">SynthNetGo cannot root the phone for you. Rooting can void the warranty and may break banking apps. To unroot later, use Magisk or KernelSU uninstall, or restore the phone firmware.</p>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+          <p class="text-sm font-semibold text-slate-200">Steps</p>
+          <ol class="text-xs text-slate-400 space-y-2 list-decimal pl-5">
+            <li>Check that your phone model can be rooted. Search the model name plus "Magisk root".</li>
+            <li>Install Magisk or KernelSU on the phone. Follow the official guide for your phone.</li>
+            <li>Open Magisk or KernelSU. Grant root access to SynthNetGo.</li>
+            <li>Restart the paid hotspot in SynthNetGo. The dashboard then shows "Auto sign-in page: ON (root)".</li>
+          </ol>
+          <div class="flex flex-wrap gap-2">
+            <a class="btn btn-ghost btn-sm" href="https://topjohnwu.github.io/Magisk/install.html" target="_blank" rel="noopener noreferrer">Magisk install guide</a>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/topjohnwu/Magisk/releases" target="_blank" rel="noopener noreferrer">Magisk download</a>
+            <a class="btn btn-ghost btn-sm" href="https://kernelsu.org/guide/installation.html" target="_blank" rel="noopener noreferrer">KernelSU install guide</a>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/tiann/KernelSU/releases" target="_blank" rel="noopener noreferrer">KernelSU download</a>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <button id="checkRootBtn" class="btn btn-cyan btn-sm" type="button">Check root now</button>
+            <span id="checkRootMsg" class="text-xs text-slate-400 min-h-[1rem]"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="posterSection" class="poster-section rounded-2xl bg-slate-900 border border-cyan-400/25 p-5 space-y-4" aria-labelledby="posterTitle">
       <div class="share-head">
         <div>

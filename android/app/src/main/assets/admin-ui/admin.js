@@ -1160,5 +1160,26 @@
     fetch('/api/admin-auth/logout', { method: 'POST', headers: { 'x-admin-token': token } }).catch(() => {});
     lock();
   };
+  /* ---------- Root setup check ---------- */
+  (function initRootCheck() {
+    const btn = $('checkRootBtn');
+    const msg = $('checkRootMsg');
+    if (!btn) return;
+    btn.onclick = () => {
+      const native = window.SynthNative;
+      if (!native || !native.isRooted) { if (msg) msg.textContent = 'Root check is not available in this build.'; return; }
+      btn.disabled = true;
+      if (msg) msg.textContent = 'Checking root…';
+      setTimeout(() => {
+        let ok = false;
+        try { ok = !!native.isRooted(); } catch (e) { ok = false; }
+        if (msg) msg.textContent = ok
+          ? 'Root is ready. Restart the paid hotspot to turn on auto sign-in.'
+          : 'Root not found. Root the phone with Magisk or KernelSU, grant root to SynthNetGo, then try again.';
+        btn.disabled = false;
+      }, 50);
+    };
+  })();
+
   refreshGate('');
 })();
