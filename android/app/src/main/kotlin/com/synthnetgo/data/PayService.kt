@@ -185,7 +185,7 @@ class PayService(
         if (rec == null || rec.status != "pending") { watching.remove(id); return }
         try {
             if (System.currentTimeMillis() - rec.lastQuery >= STATUS_MIN_GAP) verify(rec.id)
-        } catch (_: Exception) { }
+        } catch (e: Exception) { System.err.println("[pay] stepWatch failed for $id: ${e.message}") }
         val now = find(id)
         if (now != null && now.status == "pending" && System.currentTimeMillis() - now.createdAt > PENDING_MAX) timeoutRec(now)
         val after = find(id)
@@ -213,7 +213,13 @@ class PayService(
         replace(rec.copy(lastQuery = System.currentTimeMillis()))
         val res = api("POST", "/v2/status", buildJsonObject { put("checkout_request_id", rec.checkoutId) })
         val d = res.body ?: return
-        if (!res.reachable || d.bool("success") == false) return
+        if (!res.reachable) {
+            events.emit("payments", "warning", "M-Pesa service unreachable while checking a payment",
+                "${Phone.mask(rec.phone)} \u00b7 ${tierName(rec.tier)} \u00b7 KSh ${rec.amount} \u00b7 ${res.error ?: "no response"}. The check will retry automatically.",
+                dedupeKey = "pay-verify-unreachable", dedupeMs = 15 * 60_000L)
+            return
+        }
+        if (d.bool("success") == false) return
         when ((d.str("status") ?: "").lowercase()) {
             "completed" -> {
                 val paid = d.num("amountKes") ?: d.long("amountKes")?.toDouble()
@@ -406,7 +412,7 @@ class PayService(
 
     fun startWatcher(isPaused: () -> Boolean, expiredSweep: () -> Unit) {
         scheduler.scheduleWithFixedDelay({
-            try { resumePending(); expiredSweep() } catch (_: Exception) { }
+            try { resumePending(); expiredSweep() } catch (e: Exception) { System.err.println("[pay] watcher failed: ${e.message}") }
         }, 5, 30, TimeUnit.SECONDS)
     }
 }

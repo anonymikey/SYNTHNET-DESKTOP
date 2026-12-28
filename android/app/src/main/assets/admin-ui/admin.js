@@ -459,7 +459,10 @@
       { href: '#tvSection', label: 'Link a TV', icon: '📺' },
       { group: 'Operations' },
       { href: '#outageSection', label: 'Outage & recovery', icon: '🛠️' },
-      { href: '#secSection', label: 'Security', icon: '🔒' }
+      { href: '#secSection', label: 'Security', icon: '🔒' },
+      { group: 'System' },
+      { href: '#updateSection', label: 'App update', icon: '⬆️' },
+      { href: '#rootSetupSection', label: 'Root auto sign-in', icon: '🔐' }
     ];
     nav.replaceChildren();
     items.forEach((it) => {
@@ -737,8 +740,6 @@
       };
       $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened phone hotspot settings. Use it only to turn off a normal hotspot. A normal hotspot is not gated.'; setTimeout(refreshDeviceStatus, 1500); };
       $('internetSettingsBtn').onclick = () => { if (native.openInternetSettings) native.openInternetSettings(); else native.openWifiSettings(); $('deviceMsg').textContent = 'Opened internet settings. Check that mobile data is on.'; setTimeout(refreshDeviceStatus, 1500); };
-      $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting the phone browser VPN… Allow the connection request. It does not cover hotspot clients.'; setTimeout(refreshDeviceStatus, 1500); };
-      $('vpnStopBtn').onclick = () => { native.stopVpn(); $('deviceMsg').textContent = 'Portal VPN stopped.'; setTimeout(refreshDeviceStatus, 500); };
       $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); setTimeout(refreshDeviceStatus, 1500); };
       setInterval(refreshDeviceStatus, 3000);
     } else {

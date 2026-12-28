@@ -169,7 +169,7 @@ class PortalServer(private val context: Context) {
     private fun Application.configureRoutes() {
         routing {
             // ---------- public portal API ----------
-            get("/api/config") { call.respond(buildConfig()) }
+            get("/api/config") { call.respond(buildConfig(call.request.header("Host"))) }
 
             get("/api/status") {
                 val ip = call.clientIp()
@@ -689,7 +689,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.26")
+                        put("currentVersion", "0.0.27")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -1379,7 +1379,7 @@ class PortalServer(private val context: Context) {
         }
     }
 
-    private fun buildConfig(): JsonObject {
+    private fun buildConfig(requestHost: String? = null): JsonObject {
         val p = portalRepo.raw()
         val managed = portalRepo.payment().managedCourtney
         val ns = notify.settings()
@@ -1388,6 +1388,11 @@ class PortalServer(private val context: Context) {
         val themeOut = LinkedHashMap<String, JsonElement>()
         resolved.forEach { (k, v) -> themeOut[k] = v }
         themeOut["animations"] = JsonPrimitive(p.obj("theme")?.bool("animations") != false)
+        val portalHost = when {
+            !requestHost.isNullOrBlank() -> requestHost.substringBefore(':').trim().ifBlank { gate.host().ifBlank { "localhost" } }
+            gate.host().isNotBlank() -> gate.host()
+            else -> "localhost"
+        }
         return buildJsonObject {
             put("brand", LocalStore.json.encodeToJsonElement(com.synthnetgo.data.Brand.serializer(), portalRepo.brand()))
             put("payment", LocalStore.json.encodeToJsonElement(com.synthnetgo.data.Payment.serializer(), portalRepo.payment()))
@@ -1398,7 +1403,7 @@ class PortalServer(private val context: Context) {
             put("reconnect", buildJsonObject { put("phones", reconnectEffective()) })
             put("sms", buildJsonObject { put("receipts", receipts) })
             put("theme", JsonObject(themeOut))
-            put("portalUrl", "http://localhost:$PORT/login")
+            put("portalUrl", "http://$portalHost:$PORT/login")
             put("gate", gateJson())
         }
     }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.synthnetgo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 26
-        versionName = "0.0.26"
+        versionCode = 27
+        versionName = "0.0.27"
     }
 
     // The signing key and passwords come from GitHub Actions secrets in CI.

@@ -35,6 +35,19 @@
     .tour-card{position:fixed!important;z-index:2147483647!important;pointer-events:auto;visibility:visible;opacity:1}.tour-card:after{content:"";position:absolute;width:16px;height:16px;background:#0f172a;border-left:1px solid rgba(34,211,238,.4);border-top:1px solid rgba(34,211,238,.4);transform:rotate(45deg);left:var(--arrow-left,42px)}.tour-card[data-placement="bottom"]:after{top:-9px}.tour-card[data-placement="top"]:after{bottom:-9px;transform:rotate(225deg)}
     .n-scroll::-webkit-scrollbar{width:8px}.n-scroll::-webkit-scrollbar-thumb{background:#334155;border-radius:8px}
   </style>
+  <style>
+    .back-to-top{position:fixed;right:1rem;bottom:1rem;z-index:60;display:grid;place-items:center;width:3rem;height:3rem;border-radius:9999px;border:1px solid rgba(34,211,238,.45);background:linear-gradient(135deg,rgba(15,23,42,.95),rgba(30,41,59,.95));color:#67e8f9;cursor:pointer;box-shadow:0 12px 30px rgba(2,6,23,.55),0 0 0 1px rgba(34,211,238,.12);opacity:0;transform:translateY(18px) scale(.85);pointer-events:none;transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.2),background .2s ease,color .2s ease;backdrop-filter:blur(8px)}
+    .back-to-top svg{width:1.35rem;height:1.35rem;transition:transform .25s ease}
+    .back-to-top.is-visible{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+    .back-to-top:hover{background:linear-gradient(135deg,rgba(34,211,238,.22),rgba(15,23,42,.95));color:#fff;transform:translateY(-3px) scale(1.05)}
+    .back-to-top:hover svg{transform:translateY(-2px)}
+    .back-to-top:active{transform:translateY(0) scale(.96)}
+    .back-to-top:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
+    @keyframes backToTopPulse{0%{box-shadow:0 12px 30px rgba(2,6,23,.55),0 0 0 0 rgba(34,211,238,.45)}70%{box-shadow:0 12px 30px rgba(2,6,23,.55),0 0 0 12px rgba(34,211,238,0)}100%{box-shadow:0 12px 30px rgba(2,6,23,.55),0 0 0 0 rgba(34,211,238,0)}}
+    .back-to-top.is-visible{animation:backToTopPulse 2.4s ease-out 1s 1 both}
+    @media (prefers-reduced-motion:reduce){.back-to-top{transition:opacity .2s ease}.back-to-top.is-visible{animation:none}}
+    @media (max-width:480px){.back-to-top{right:.75rem;bottom:.75rem;width:2.6rem;height:2.6rem}}
+  </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
 
@@ -107,28 +120,6 @@
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statHot" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Hotspot</p></div>
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statGate" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Internet gate</p></div>
     </div>
-    <!-- App update -->
-    <section id="updateSection" class="rounded-2xl bg-slate-900 border border-cyan-400/25 p-5 space-y-3" aria-labelledby="updateTitle">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <p class="section-kicker">APP · UPDATE</p>
-          <h2 id="updateTitle" class="font-semibold">App version</h2>
-          <p class="text-xs text-slate-400">Current version: <strong id="appVersionNow">…</strong>. Check for a newer SynthNetGo release.</p>
-        </div>
-        <span id="updatePill" class="status-pill is-checking">CHECKING</span>
-      </div>
-      <p id="updateMsg" class="text-sm text-slate-300">Checking for updates…</p>
-      <div id="updateProgressWrap" class="hidden space-y-1">
-        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800"><div id="updateProgressBar" class="h-full bg-cyan-400 transition-all" style="width:0%"></div></div>
-        <p id="updateProgressText" class="text-xs text-slate-400"></p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button id="updateCheckBtn" class="btn btn-ghost" type="button">Check for update</button>
-        <button id="updateDownloadBtn" class="btn btn-cyan hidden" type="button">Download update</button>
-        <button id="updateInstallBtn" class="btn btn-emerald hidden" type="button">Install now</button>
-        <button id="updateOpenBtn" class="btn btn-ghost hidden" type="button">Open download page</button>
-      </div>
-    </section>
     <!-- Share internet: paid hotspot + payment gate + portal link -->
     <section id="hotspotSection" class="share-card rounded-2xl bg-slate-900 border border-emerald-400/25 p-5 space-y-4" aria-labelledby="shareTitle">
       <div class="share-head">
@@ -188,17 +179,7 @@
       <div id="deviceStatus" class="device-status"></div>
       <button id="permissionBtn" data-native-only class="btn btn-amber hidden" type="button">Allow hotspot permission</button>
       <p id="deviceMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
-      <details class="advanced-box">
-        <summary>Advanced: phone status and test tools</summary>
-        <div class="space-y-3 pt-3">
-          <p class="text-xs text-slate-400">The portal VPN sends only this phone's browser to the portal so you can test the sign-in page. It does not cover hotspot clients. Turn it off when you share internet.</p>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="vpnStartBtn" data-native-only class="btn btn-cyan" type="button">Start portal VPN (this phone only)</button>
-            <button id="vpnStopBtn" data-native-only class="btn btn-danger" type="button">Stop VPN</button>
-          </div>
-          <button id="wifiSettingsBtn" data-native-only class="btn btn-ghost" type="button">Open Wi-Fi settings</button>
-        </div>
-      </details>
+      <button id="wifiSettingsBtn" data-native-only class="btn btn-ghost" type="button">Open Wi-Fi settings</button>
     </section>
     <section id="rootSetupSection" class="rounded-2xl bg-slate-900 border border-amber-400/30 p-5 space-y-4" aria-labelledby="rootSetupTitle">
       <div class="share-head">
@@ -230,6 +211,16 @@
             <li>Open Magisk or KernelSU. Grant root access to SynthNetGo.</li>
             <li>Restart the paid hotspot in SynthNetGo. The dashboard then shows "Auto sign-in page: ON (root)".</li>
           </ol>
+          <div class="flex flex-wrap gap-3 items-center">
+            <a class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 hover:border-cyan-400/40" href="https://topjohnwu.github.io/Magisk/install.html" target="_blank" rel="noopener noreferrer">
+              <img src="magisk-logo.png" alt="Magisk" width="32" height="32" class="rounded-md" />
+              <span class="text-xs text-slate-200 font-semibold">Magisk</span>
+            </a>
+            <a class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 hover:border-cyan-400/40" href="https://kernelsu.org/guide/installation.html" target="_blank" rel="noopener noreferrer">
+              <img src="kernelsu-logo.png" alt="KernelSU" width="32" height="32" class="rounded-md" />
+              <span class="text-xs text-slate-200 font-semibold">KernelSU</span>
+            </a>
+          </div>
           <div class="flex flex-wrap gap-2">
             <a class="btn btn-ghost btn-sm" href="https://topjohnwu.github.io/Magisk/install.html" target="_blank" rel="noopener noreferrer">Magisk install guide</a>
             <a class="btn btn-ghost btn-sm" href="https://github.com/topjohnwu/Magisk/releases" target="_blank" rel="noopener noreferrer">Magisk download</a>
@@ -411,6 +402,28 @@
       <p id="bizNote" class="text-xs text-slate-500"></p>
     </section>
 
+    <!-- App update -->
+    <section id="updateSection" class="rounded-2xl bg-slate-900 border border-cyan-400/25 p-5 space-y-3" aria-labelledby="updateTitle">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="section-kicker">APP · UPDATE</p>
+          <h2 id="updateTitle" class="font-semibold">App version</h2>
+          <p class="text-xs text-slate-400">Current version: <strong id="appVersionNow">…</strong>. Check for a newer SynthNetGo release.</p>
+        </div>
+        <span id="updatePill" class="status-pill is-checking">CHECKING</span>
+      </div>
+      <p id="updateMsg" class="text-sm text-slate-300">Checking for updates…</p>
+      <div id="updateProgressWrap" class="hidden space-y-1">
+        <div class="h-2 w-full overflow-hidden rounded-full bg-slate-800"><div id="updateProgressBar" class="h-full bg-cyan-400 transition-all" style="width:0%"></div></div>
+        <p id="updateProgressText" class="text-xs text-slate-400"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="updateCheckBtn" class="btn btn-ghost" type="button">Check for update</button>
+        <button id="updateDownloadBtn" class="btn btn-cyan hidden" type="button">Download update</button>
+        <button id="updateInstallBtn" class="btn btn-emerald hidden" type="button">Install now</button>
+        <button id="updateOpenBtn" class="btn btn-ghost hidden" type="button">Open download page</button>
+      </div>
+    </section>
     <section id="secSection" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
       <h2 class="font-semibold">Change admin password</h2>
       <p class="text-xs text-slate-400">Use 8–128 characters. Quotes, backslashes, and leading/trailing spaces aren’t allowed. Enter your current password, then choose a new one. The change takes effect immediately and is saved for the next restart.</p>
@@ -827,6 +840,9 @@
     </div>
   </div>
 
+  <button id="backToTopBtn" class="back-to-top" type="button" aria-label="Back to top" title="Back to top">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+  </button>
   <script src="/admin/qrcode.js"></script>
   <script src="/admin/admin.js"></script>
   <script src="/greeting.js?v=1"></script>
@@ -838,5 +854,24 @@
   <script src="/admin/tv.js"></script>
   <script src="/admin/notifications.js"></script>
   <script src="/admin/festive.js"></script>
+  <script>
+    (function(){
+      const btn = document.getElementById('backToTopBtn');
+      if (!btn) return;
+      const showAfter = 260;
+      let ticking = false;
+      function update(){
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        btn.classList.toggle('is-visible', y > showAfter);
+        ticking = false;
+      }
+      window.addEventListener('scroll', function(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }, { passive: true });
+      update();
+      btn.addEventListener('click', function(){
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        catch (e) { window.scrollTo(0, 0); }
+      });
+    })();
+  </script>
 </body>
 </html>

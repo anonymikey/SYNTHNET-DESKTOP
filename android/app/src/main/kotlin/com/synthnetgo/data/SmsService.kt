@@ -142,9 +142,11 @@ class SmsService(
         }
         val res = call("POST", "/sms/send-hashed", body)
         val ok = res.http == 202 && res.body?.str("status") == "success"
+        val err = if (!res.reachable) "Could not reach Olympus SMS (${res.error})."
+            else res.body?.str("message") ?: if (ok) null else "HTTP ${res.http}"
         return buildJsonObject {
             put("ok", ok)
-            put("error", res.body?.str("message"))
+            put("error", err)
         }
     }
 
@@ -209,7 +211,8 @@ class SmsService(
                     if (status == "failed" || attempts == 1) alertFailure(cur.kind, cur.to.size, r)
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            System.err.println("[sms] tick failed: ${e.message}")
         } finally {
             running.set(false)
         }
