@@ -574,11 +574,12 @@
       const paid = info.paid || {};
       const paidOn = paid.active === true;
       const paidGate = paid.gateOn === true;
+      const captiveOn = paid.captiveOn === true;
       const on = info.on === true;
       const known = info.known !== false;
       const ungatedNormal = on && !paidOn;
       stateEl.textContent = paidOn
-        ? (paidGate ? 'Paid hotspot is ON — payment gate ON' : 'Paid hotspot is ON — payment gate OFF')
+        ? (paidGate ? ('Paid hotspot is ON — payment gate ON' + (captiveOn ? ' · auto sign-in ON' : ' · auto sign-in OFF')) : 'Paid hotspot is ON — payment gate OFF')
         : (ungatedNormal ? 'Phone hotspot is ON — NOT GATED' : (known ? 'Paid hotspot is OFF' : 'Paid hotspot: status unknown'));
       panel.classList.toggle('is-on', on);
       panel.classList.toggle('is-off', known && !on);
@@ -595,6 +596,7 @@
       const src = info.source || 'unknown';
       facts.replaceChildren(
         factRow('Payment gate', paidGate ? 'ON' : 'OFF', paidGate ? 'good' : 'warn'),
+        factRow('Auto sign-in page', captiveOn ? 'ON (root)' : 'OFF', captiveOn ? 'good' : 'warn'),
         factRow('Security', secLabel, secGood ? 'good' : (noPassword ? '' : 'warn')),
         factRow('Internet source', SOURCE_LABELS[src] || 'Could not read', src === 'none' ? 'bad' : 'good'),
         factRow('Wi-Fi', info.wifiOn ? 'On' : 'Off', '')
@@ -605,22 +607,24 @@
       if (paidGate) advice.append(adviceItem('Payment gate is ON. Unpaid clients have no internet. They can reach only the portal. Clients that paid get internet through the gate proxy.', 'good'));
       else if (paidOn) advice.append(adviceItem('The paid hotspot is on, but the gate proxy is not running. Tap Stop paid hotspot, then Start paid hotspot.', 'bad'));
       else if (!ungatedNormal) {
-        const tip = info.wifiOn
-          ? 'Paid hotspot is OFF. Turn on mobile data, then tap Start paid hotspot.'
-          : 'Paid hotspot is OFF. Turn on Wi-Fi (the phone needs it for its own hotspot) and mobile data, then tap Start paid hotspot.';
-        advice.append(adviceItem(tip, 'bad'));
+        advice.append(adviceItem('Paid hotspot is OFF. Turn on mobile data (or another internet source), then tap Start paid hotspot.', 'bad'));
       }
-      if (paidOn) advice.append(adviceItem('Wi-Fi name: ' + (paid.ssid || info.ssid || '–') + '. Clients join this SynthNetGo hotspot. Do not share the phone\'s normal hotspot name.', ''));
+      if (paidOn) {
+        advice.append(adviceItem('App hotspot name: ' + (paid.ssid || info.ssid || '–') + (paid.password ? ' · password: ' + paid.password : '') + '. Clients join this exact name. Android sets the name and password; SynthNetGo cannot rename it.', ''));
+        advice.append(adviceItem('The phone\'s normal hotspot has a different Wi-Fi name and is NOT gated. Turn it off in Phone hotspot settings.', ''));
+      }
       if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Clients must enter the password before they can join.', 'good'));
       else if (sec === 0 || sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Clients can join without a password. This is your business choice.', ''));
-      else if (!paidOn) advice.append(adviceItem('The app could not read hotspot security. Start the paid hotspot to set a protected SynthNetGo hotspot.', 'warn'));
+      else if (!paidOn) advice.append(adviceItem('The app cannot read the phone\'s normal hotspot security. Start the paid hotspot. Android then gives it a protected name and password, shown here.', 'warn'));
       if (src === 'mobile') advice.append(adviceItem('Internet source is mobile data. Paid clients use your mobile data bundle.', 'good'));
-      else if (src === 'wifi') advice.append(adviceItem('Internet source is Wi-Fi. The paid hotspot uses mobile data on most phones. If clients cannot browse after they pay, switch the phone to mobile data.', 'warn'));
+      else if (src === 'wifi') advice.append(adviceItem('Internet source is Wi-Fi. The gate gives paid clients internet from the phone\'s current connection. If the hotspot will not start while Wi-Fi is on, turn Wi-Fi off and use mobile data.', 'warn'));
       else if (src === 'ethernet') advice.append(adviceItem('Internet source is Ethernet (USB or LAN).', 'good'));
       else if (src === 'none') advice.append(adviceItem('This phone has no internet now. Turn on mobile data. Clients cannot browse without the phone\'s internet.', 'bad'));
-      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients join, open the portal link or QR code, then pay.', ''));
-      if (paidGate && proxyHost()) advice.append(adviceItem('After a client pays, they must set the Wi-Fi proxy to ' + proxyAddress() + '. Apps that ignore the Wi-Fi proxy will not get internet.', ''));
-      else advice.append(adviceItem('Start the paid hotspot to get the proxy address for clients.', ''));
+      if (captiveOn) advice.append(adviceItem('Auto sign-in page is ON with root. A client that joins the paid hotspot gets the portal sign-in page by itself. The client must keep mobile data off.', 'good'));
+      else if (paidOn) advice.append(adviceItem('Auto sign-in page is OFF. Without root, share the client steps, QR code or portal link with clients. To turn it on, root the phone with Magisk or KernelSU, allow root for SynthNetGo, then restart the paid hotspot.', 'warn'));
+      else advice.append(adviceItem('Auto sign-in page needs root access on this phone. Without root, share the client steps, QR code or portal link.', ''));
+      if (paidGate && proxyHost()) advice.append(adviceItem('After a client pays, they must set the Wi-Fi proxy to ' + proxyAddress() + ' and keep mobile data off. Apps that ignore the Wi-Fi proxy will not get internet.' + (captiveOn ? ' Root auto sign-in only opens the sign-in page; it does not remove the proxy step.' : ''), ''));
+      else advice.append(adviceItem('Start the paid hotspot to get the Wi-Fi name, password and proxy address for clients.', ''));
     }
     function refreshDeviceStatus() {
       const box = $('deviceStatus');
@@ -634,13 +638,16 @@
       const paid = (info && info.paid) || {};
       const normalOn = !!(info && info.on === true && paid.active !== true);
       const paidOn = paid.active === true;
+      const cap = (gateInfo && gateInfo.captive) || {};
+      const captiveOn = cap.active === true || paid.captiveOn === true;
       const rows = [
         mark(gateOn(), 'Paid hotspot + payment gate', gateOn() ? 'on' : (paidOn ? 'hotspot on, gate off — restart the paid hotspot' : 'off — tap Start paid hotspot')),
-        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'off — the phone needs Wi-Fi on for its hotspot'),
+        mark(captiveOn, 'Auto sign-in page', captiveOn ? 'on · root' : 'off — root needed; clients use link or QR'),
+        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'off — not required. Turn it on only if the phone refuses to start its hotspot'),
         mark(perm, 'Hotspot permission', perm ? 'allowed' : 'needed for the paid hotspot'),
         hotspotLine
       ];
-      if (normalOn) rows.splice(3, 0, mark(false, 'Normal phone hotspot', 'on — NOT GATED; turn it off in Phone hotspot settings'));
+      if (normalOn) rows.splice(4, 0, mark(false, 'Normal phone hotspot', 'on — NOT GATED; turn it off in Phone hotspot settings'));
       box.replaceChildren(...rows);
       const permBtn = $('permissionBtn');
       if (permBtn) {
@@ -937,7 +944,9 @@
     }
     function readPhoneHotspot() {
       const info = native ? readHotspotInfo() : null;
-      return { ssid: String((info && info.ssid) || ''), pass: String((info && info.password) || '') };
+      const paid = (info && info.paid) || {};
+      if (paid.active === true) return { ssid: String(paid.ssid || ''), pass: String(paid.password || '') };
+      return { ssid: '', pass: '' };
     }
     if (posterSsidIn && !posterSsidIn.value) posterSsidIn.value = readSaved(POSTER_SSID_KEY);
     if (posterPassIn && !posterPassIn.value) posterPassIn.value = readSaved(POSTER_PASS_KEY);
@@ -956,8 +965,8 @@
       savePoster();
       updatePoster();
       if (msg) msg.textContent = (found.ssid || found.pass)
-        ? 'Filled from this phone. Check that the name and password match the paid hotspot.'
-        : 'The phone did not give the hotspot name and password. Type them as in the app.';
+        ? 'Filled from the paid hotspot. This is the name clients join.'
+        : 'Start the paid hotspot first. The poster must show the app hotspot name and password, not the phone\'s normal hotspot.';
     };
     const posterCopyBtn = $('posterCopyBtn');
     if (posterCopyBtn) posterCopyBtn.onclick = async () => {
@@ -965,6 +974,65 @@
       if (!url) { toast('Start the paid hotspot first.'); return; }
       const ok = await copyText(url);
       toast(ok ? 'Portal link copied' : 'Copy failed. Select the link and copy it.');
+    };
+    function clientStepsText() {
+      const url = portalUrl() || 'the portal link shown in the app';
+      const ssid = (posterSsidIn && posterSsidIn.value.trim()) || 'the app hotspot name';
+      const pass = (posterPassIn && posterPassIn.value) || 'the hotspot password';
+      const proxy = proxyAddress() || 'the proxy address shown in the app';
+      return [
+        'Join my Wi-Fi hotspot to buy internet.',
+        '1. Turn off mobile data on your phone.',
+        '2. Join Wi-Fi network: ' + ssid,
+        '3. Password: ' + pass,
+        '4. The sign-in page may open by itself. If it does not, open this link: ' + url,
+        '5. Choose a package and pay with M-Pesa.',
+        '6. After you pay, set Wi-Fi proxy to: ' + proxy,
+        'Keep mobile data off while you use the internet.'
+      ].join('\n');
+    }
+    const shareClientBtn = $('shareClientBtn');
+    if (shareClientBtn) shareClientBtn.onclick = () => {
+      const text = clientStepsText();
+      const native = window.SynthNative;
+      if (native && native.shareText) {
+        let ok = false;
+        try { ok = !!native.shareText(text, 'SynthNetGo client setup'); } catch (e) { ok = false; }
+        if (!ok) copyText(text).then((c) => toast(c ? 'Client steps copied' : 'Share failed.'));
+        else toast('Opened share sheet.');
+      } else {
+        copyText(text).then((ok) => toast(ok ? 'Client steps copied' : 'Copy failed.'));
+      }
+    };
+    const shareLinkBtn = $('shareLinkBtn');
+    if (shareLinkBtn) shareLinkBtn.onclick = () => {
+      const url = portalUrl();
+      if (!url) { toast('Start the paid hotspot first.'); return; }
+      const native = window.SynthNative;
+      if (native && native.shareText) {
+        let ok = false;
+        try { ok = !!native.shareText(url, 'SynthNetGo portal link'); } catch (e) { ok = false; }
+        if (!ok) copyText(url).then((c) => toast(c ? 'Link copied' : 'Share failed.'));
+        else toast('Opened share sheet.');
+      } else {
+        copyText(url).then((ok) => toast(ok ? 'Link copied' : 'Copy failed.'));
+      }
+    };
+    const sendSmsBtn = $('sendSmsBtn');
+    if (sendSmsBtn) sendSmsBtn.onclick = () => {
+      const phone = ($('smsPhoneInput') && $('smsPhoneInput').value.trim()) || '';
+      const url = portalUrl();
+      if (!url) { toast('Start the paid hotspot first.'); return; }
+      const body = 'Join my Wi-Fi for internet. Turn off mobile data, join the hotspot, then open: ' + url;
+      const native = window.SynthNative;
+      if (native && native.sendSms) {
+        let ok = false;
+        try { ok = !!native.sendSms(phone, body); } catch (e) { ok = false; }
+        if (!ok) toast('Could not open SMS.');
+        else toast('Opened SMS app.');
+      } else {
+        copyText(body).then((ok) => toast(ok ? 'Message copied. Paste it into SMS.' : 'Copy failed.'));
+      }
     };
     updatePoster();
     refreshDeviceStatus();

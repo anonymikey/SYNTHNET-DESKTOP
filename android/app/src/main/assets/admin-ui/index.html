@@ -152,7 +152,7 @@
           <span class="step-num">1</span>
           <div class="step-body">
             <p class="step-title">Start the paid hotspot</p>
-            <p class="step-hint">The app starts a SynthNetGo Wi-Fi hotspot and turns the payment gate ON. The phone needs Wi-Fi on and mobile data on. Do not use the phone's normal hotspot: it shares internet without the gate.</p>
+            <p class="step-hint">The app starts a SynthNetGo Wi-Fi hotspot and turns the payment gate ON. The phone needs an internet source (mobile data is best). Wi-Fi is not required for the gate. Do not use the phone's normal hotspot: it has a different name and shares internet without the gate. Android sets the app hotspot name and password.</p>
             <div class="grid grid-cols-2 gap-2 keep-cols">
               <button id="startHotspotBtn" data-native-only class="btn btn-emerald" type="button">Start paid hotspot</button>
               <button id="stopHotspotBtn" data-native-only class="btn btn-danger" type="button">Stop paid hotspot</button>
@@ -166,7 +166,7 @@
           <span class="step-num">2</span>
           <div class="step-body">
             <p class="step-title">Payment gate and client proxy</p>
-            <p class="step-hint">Unpaid clients have no internet. They reach only the portal. After a client pays, they set the Wi-Fi proxy on their device to the address below. Apps that ignore the Wi-Fi proxy will not get internet.</p>
+            <p class="step-hint">Unpaid clients have no internet. They reach only the portal. After a client pays, they set the Wi-Fi proxy on their device to the address below. Apps that ignore the Wi-Fi proxy will not get internet. Root auto sign-in only opens the portal; it does not remove the proxy step.</p>
             <div class="portal-link-row">
               <code id="gateProxyAddress" class="portal-link">Start the paid hotspot first.</code>
               <button id="copyProxyBtn" class="btn btn-ghost" type="button">Copy</button>
@@ -176,8 +176,8 @@
         <li>
           <span class="step-num">3</span>
           <div class="step-body">
-            <p class="step-title">Share the portal link</p>
-            <p class="step-hint">Clients join the Wi-Fi, open this link or scan the QR code in Client poster, then pay with M-Pesa. Phones do not open the portal by themselves, so share the link or the poster.</p>
+            <p class="step-title">Clients open the portal</p>
+            <p class="step-hint">With root auto sign-in ON, clients see the portal by themselves when they join and keep mobile data off. With auto sign-in OFF, clients open this link or scan the QR code in Client poster. Then they pay with M-Pesa.</p>
             <div class="portal-link-row">
               <code id="clientPortalLink" class="portal-link">Getting phone address…</code>
               <button id="copyPortalLinkBtn" class="btn btn-ghost" type="button">Copy</button>
@@ -205,33 +205,41 @@
         <div>
           <p class="section-kicker">POSTER · SCAN &amp; BUY</p>
           <h2 id="posterTitle" class="font-semibold">Client poster</h2>
-          <p class="text-xs text-slate-400">Clients scan the QR code, open the portal, pay, then set the Wi-Fi proxy.</p>
+          <p class="text-xs text-slate-400">Clients join, see the sign-in page or scan the QR code, pay, then set the Wi-Fi proxy.</p>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label class="poster-label" for="posterSsidIn">Hotspot name</label>
-          <input id="posterSsidIn" type="text" placeholder="e.g. SynthNet" autocomplete="off" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <label class="poster-label" for="posterSsidIn">App hotspot name</label>
+          <input id="posterSsidIn" type="text" placeholder="Shown after paid hotspot starts" autocomplete="off" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
         </div>
         <div>
-          <label class="poster-label" for="posterPassIn">Hotspot password</label>
+          <label class="poster-label" for="posterPassIn">App hotspot password</label>
           <input id="posterPassIn" type="text" placeholder="Password" autocomplete="off" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2 keep-cols">
-        <button id="posterFillBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Use phone hotspot details</button>
+        <button id="posterFillBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Use paid hotspot details</button>
         <button id="posterCopyBtn" class="btn btn-ghost btn-sm" type="button">Copy link</button>
       </div>
-      <p class="step-hint">The app fills the hotspot name and password when the phone allows it. If the boxes are empty, type them as in hotspot settings.</p>
+      <div class="grid grid-cols-2 gap-2 keep-cols">
+        <button id="shareClientBtn" class="btn btn-cyan btn-sm" type="button">Share client steps</button>
+        <button id="shareLinkBtn" class="btn btn-ghost btn-sm" type="button">Share link</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 keep-cols">
+        <input id="smsPhoneInput" type="tel" placeholder="Client phone (optional)" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+        <button id="sendSmsBtn" class="btn btn-ghost btn-sm" type="button">Send link by SMS</button>
+      </div>
+      <p class="step-hint">The app fills the name and password of its paid hotspot. Android sets them, so SynthNetGo cannot rename the hotspot. The phone's normal hotspot is a different Wi-Fi name and is not gated. Auto sign-in needs root access on this phone.</p>
       <div id="posterPreview" class="poster-preview">
         <p class="poster-kicker">SYNTHNET Wi-Fi</p>
         <p class="poster-title">Scan to buy internet</p>
         <div id="posterQr" class="poster-qr"></div>
         <p class="poster-steps-title">How to connect</p>
         <ol class="poster-steps">
-          <li>Join Wi-Fi: <strong id="posterSsidOut">your hotspot name</strong></li>
+          <li>Turn off mobile data, then join the app hotspot: <strong id="posterSsidOut">your hotspot name</strong></li>
           <li>Password: <strong id="posterPassOut">no password</strong></li>
-          <li>Scan the QR code or open the link below.</li>
+          <li>The sign-in page may open by itself. If it does not, scan the QR code or open the link below.</li>
           <li>Choose a package and pay with M-Pesa.</li>
           <li>After you pay, set Wi-Fi proxy to <strong id="posterProxyOut">the address below</strong>.</li>
         </ol>

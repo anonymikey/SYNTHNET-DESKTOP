@@ -32,6 +32,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.synthnetgo.server.PortalServer
 import com.synthnetgo.service.PortalVpnService
+import com.synthnetgo.util.bool
+import com.synthnetgo.util.obj
+import com.synthnetgo.util.str
 import org.json.JSONObject
 import java.io.File
 import java.net.NetworkInterface
@@ -357,13 +360,17 @@ class AdminActivity : ComponentActivity() {
             paid.put("password", hsText("password"))
             paid.put("host", if (gs.running) gs.host else "")
             paid.put("port", com.synthnetgo.server.GateProxy.PORT)
+            val cap = hs.obj("captive")
+            paid.put("captiveOn", cap?.bool("active") == true)
+            paid.put("captiveRoot", cap?.bool("root") == true)
+            paid.put("captiveMessage", cap?.str("message") ?: "")
             info.put("paid", paid)
             if (paidOn) {
                 info.put("on", true)
                 info.put("known", true)
                 info.put("ssid", hsText("ssid"))
                 info.put("password", hsText("password"))
-                info.put("security", 1)
+                info.put("security", hsText("security").toIntOrNull()?.takeIf { it >= 0 } ?: 1)
             }
         } catch (_: Throwable) { }
         return info.toString()
@@ -756,6 +763,74 @@ class AdminActivity : ComponentActivity() {
         @JavascriptInterface
         fun requestInstallPermission() {
             activity.runOnUiThread { activity.requestInstallPermission() }
+        }
+
+        @JavascriptInterface
+        fun shareText(text: String, title: String): Boolean {
+            return try {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                }
+                val chooser = Intent.createChooser(intent, title)
+                val done = CountDownLatch(1)
+                val ok = AtomicInteger(0)
+                activity.runOnUiThread {
+                    try {
+                        activity.startActivity(chooser)
+                        ok.set(1)
+                    } catch (_: Exception) {
+                        ok.set(0)
+                    } finally {
+                        done.countDown()
+                    }
+                }
+                done.await(2, TimeUnit.SECONDS) && ok.get() == 1
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun sendSms(phone: String, body: String): Boolean {
+            return try {
+                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                    data = Uri.parse("smsto:" + phone.trim())
+                    putExtra("sms_body", body)
+                }
+                val done = CountDownLatch(1)
+                val ok = AtomicInteger(0)
+                activity.runOnUiThread {
+                    try {
+                        activity.startActivity(intent)
+                        ok.set(1)
+                    } catch (_: Exception) {
+                        ok.set(0)
+                    } finally {
+                        done.countDown()
+                    }
+                }
+                done.await(2, TimeUnit.SECONDS) && ok.get() == 1
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun openUrl(url: String): Boolean {
+            return try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                val done = CountDownLatch(1)
+                val ok = AtomicInteger(0)
+                activity.runOnUiThread {
+                    try {
+                        activity.startActivity(intent)
+                        ok.set(1)
+                    } catch (_: Exception) {
+                        ok.set(0)
+                    } finally {
+                        done.countDown()
+                    }
+                }
+                done.await(2, TimeUnit.SECONDS) && ok.get() == 1
+            } catch (_: Exception) { false }
         }
     }
 }

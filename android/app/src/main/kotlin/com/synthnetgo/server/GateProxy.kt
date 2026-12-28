@@ -32,7 +32,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * private destinations are blocked so a client cannot reach the portal admin server through it.
  */
 class GateProxy(private val context: Context, private val isAuthed: (String) -> Boolean) {
-    data class Status(val running: Boolean, val host: String, val port: Int, val activeConnections: Int, val message: String)
+    data class Status(val running: Boolean, val host: String, val port: Int, val activeConnections: Int, val message: String, val interfaceName: String = "")
+
+    private data class ApBinding(val ip: String, val iface: String)
+    private data class ApCandidate(val score: Int, val ipRank: Int, val ip: String, val iface: String)
 
     private data class ProxyRequest(val method: String, val target: String, val version: String, val headers: MutableList<Pair<String, String>>)
 
@@ -62,41 +65,48 @@ class GateProxy(private val context: Context, private val isAuthed: (String) -> 
     private var watchdogThread: Thread? = null
     @Volatile private var running = false
     @Volatile private var host = ""
+    @Volatile private var iface = ""
     @Volatile private var lastMessage = "Gate proxy is off."
 
     fun host(): String = if (running) host else ""
 
-    fun status(): Status = Status(running, if (running) host else "", PORT, connections.size, lastMessage)
+    fun interfaceName(): String = if (running) iface else ""
+
+    fun status(): Status = Status(running, if (running) host else "", PORT, connections.size, lastMessage, if (running) iface else "")
 
     @Synchronized
     fun start(): Status {
         if (running) return status()
         stopInternal()
-        val apIp = findApIpv4(4000)
-        if (apIp == null) {
+        val binding = findApBinding(4000)
+        if (binding == null) {
             running = false
             host = ""
+            iface = ""
             lastMessage = "The app could not find the hotspot address. Stop the hotspot, then start it again."
             return status()
         }
+        val apIp = binding.ip
         return try {
             val ss = ServerSocket()
             ss.reuseAddress = true
             ss.bind(InetSocketAddress(apIp, PORT), 50)
             serverSocket = ss
             host = apIp
+            iface = binding.iface
             running = true
             lastMessage = "Gate proxy is on."
             workers = Executors.newCachedThreadPool(workerFactory)
             acceptThread = Thread({ acceptLoop(ss) }, "synth-gate-accept").apply { isDaemon = true; start() }
             watchdogThread = Thread({ watchdogLoop() }, "synth-gate-watch").apply { isDaemon = true; start() }
-            Log.i(TAG, "Gate proxy listening on $apIp:$PORT")
+            Log.i(TAG, "Gate proxy listening on $apIp:$PORT (${binding.iface})")
             status()
         } catch (e: Exception) {
             val why = "The gate proxy could not start on port $PORT: ${e.message ?: e.javaClass.simpleName}."
             Log.e(TAG, "Gate proxy failed to start", e)
             stopInternal()
             host = ""
+            iface = ""
             lastMessage = why
             status()
         }
@@ -120,6 +130,7 @@ class GateProxy(private val context: Context, private val isAuthed: (String) -> 
         try { workers?.shutdownNow() } catch (_: Exception) { }
         workers = null
         host = ""
+        iface = ""
         lastMessage = "Gate proxy is off."
     }
 
@@ -426,26 +437,27 @@ class GateProxy(private val context: Context, private val isAuthed: (String) -> 
 
     private fun normalizeIp(address: InetAddress): String = (address.hostAddress ?: "").removePrefix("::ffff:")
 
-    private fun findApIpv4(waitMs: Long): String? {
+    private fun findApBinding(waitMs: Long): ApBinding? {
         val deadline = System.currentTimeMillis() + waitMs
         while (true) {
-            findApIpv4Now()?.let { return it }
+            findApBindingNow()?.let { return it }
             if (System.currentTimeMillis() >= deadline) return null
             try { Thread.sleep(150) } catch (_: InterruptedException) { return null }
         }
     }
 
     // Hotspot interfaces only. Never bind to the phone's home Wi-Fi station address.
-    private fun findApIpv4Now(): String? {
+    private fun findApBindingNow(): ApBinding? {
         return try {
-            val ap = mutableListOf<Triple<Int, Int, String>>()
-            val fallback = mutableListOf<Triple<Int, Int, String>>()
+            val ap = mutableListOf<ApCandidate>()
+            val fallback = mutableListOf<ApCandidate>()
             val stationConnected = wifiStationConnected()
             val interfaces = NetworkInterface.getNetworkInterfaces()
             while (interfaces != null && interfaces.hasMoreElements()) {
                 val nif = interfaces.nextElement()
                 if (!nif.isUp || nif.isLoopback) continue
-                val name = nif.name.lowercase()
+                val ifaceName = nif.name
+                val name = ifaceName.lowercase()
                 if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy") ||
                     name.startsWith("p2p") || name.startsWith("sit") || name.startsWith("v4-") ||
                     name.contains("rmnet") || name.contains("ccmni") || name.contains("clat")) continue
@@ -463,12 +475,12 @@ class GateProxy(private val context: Context, private val isAuthed: (String) -> 
                     val addr = addresses.nextElement()
                     if (addr is Inet4Address && addr.isSiteLocalAddress && !addr.isLoopbackAddress) {
                         val ip = addr.hostAddress ?: continue
-                        val item = Triple(score, if (ip.endsWith(".1")) 0 else 1, ip)
+                        val item = ApCandidate(score, if (ip.endsWith(".1")) 0 else 1, ip, ifaceName)
                         if (isAp) ap.add(item) else fallback.add(item)
                     }
                 }
             }
-            (ap + fallback).sortedWith(compareBy({ it.first }, { it.second })).firstOrNull()?.third
+            (ap + fallback).sortedWith(compareBy({ it.score }, { it.ipRank })).firstOrNull()?.let { ApBinding(it.ip, it.iface) }
         } catch (_: Exception) {
             null
         }

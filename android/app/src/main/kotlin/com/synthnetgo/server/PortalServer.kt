@@ -80,7 +80,11 @@ class PortalServer(private val context: Context) {
     val income = IncomeService(portalRepo, voucherRepo, pay, sms, finance)
     val backup = BackupService(context)
     val gate = GateProxy(context) { ip -> gateAllows(ip) }
-    val hotspot = HotspotController(context) { try { gate.stop() } catch (_: Exception) { } }
+    val captive = CaptivePortalRedirector(context)
+    val hotspot = HotspotController(context) {
+        try { captive.stop() } catch (_: Exception) { }
+        try { gate.stop() } catch (_: Exception) { }
+    }
 
     private val webDir = File(context.filesDir, "web")
     private var server: ApplicationEngine? = null
@@ -114,6 +118,7 @@ class PortalServer(private val context: Context) {
             LocalStore.copyAssetTree(context, "admin-ui", File(webDir, "admin-ui"))
             SessionManager.startSweep(sessionManager)
             notify.start { outage.isActive() }
+            try { captive.cleanup() } catch (_: Exception) { }
             pay.resumePending()
             pay.startWatcher(
                 isPaused = { outage.isActive() },
@@ -144,6 +149,7 @@ class PortalServer(private val context: Context) {
     }
 
     fun stop() {
+        try { captive.stop() } catch (_: Exception) { }
         try { gate.stop() } catch (_: Exception) { }
         try { hotspot.stop() } catch (_: Exception) { }
         try { server?.stop(1000, 2000) } catch (_: Exception) { }
@@ -683,7 +689,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.24")
+                        put("currentVersion", "0.0.25")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -694,20 +700,35 @@ class PortalServer(private val context: Context) {
                 post("/hotspot") {
                     val result = when (call.bodyObject().str("action")) {
                         "stop" -> {
+                            captive.stop()
                             gate.stop()
-                            hotspotSnapshot(withMessage(hotspot.stop(), "Paid hotspot is off. The payment gate is OFF."))
+                            hotspotSnapshot(withMessage(hotspot.stop(), "Paid hotspot is off. The payment gate is OFF. Auto sign-in page is OFF."))
                         }
                         "start" -> {
                             val started = hotspot.start()
                             if (started.bool("ok") != true) {
+                                captive.stop()
                                 gate.stop()
                                 hotspotSnapshot(started)
                             } else {
                                 val proxy = gate.start()
                                 if (proxy.running) {
-                                    hotspotSnapshot(withMessage(started, "Paid hotspot is on. The payment gate is ON. Unpaid clients have no internet."))
+                                    val cap = try {
+                                        captive.start(proxy.host, proxy.interfaceName)
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    val base = "Paid hotspot is on. The payment gate is ON. Unpaid clients have no internet."
+                                    val message = if (cap?.running == true) {
+                                        "$base Auto sign-in page is ON with root. Clients get the portal by themselves and must keep mobile data off."
+                                    } else {
+                                        val why = cap?.message ?: "Auto sign-in page is off. The redirect helper could not start."
+                                        "$base $why"
+                                    }
+                                    hotspotSnapshot(withMessage(started, message))
                                 } else {
                                     // Fail closed: never leave a hotspot running without its gate.
+                                    captive.stop()
                                     try { hotspot.stop() } catch (_: Exception) { }
                                     gate.stop()
                                     hotspotSnapshot(buildJsonObject {
@@ -1191,6 +1212,17 @@ class PortalServer(private val context: Context) {
             // ---------- portal pages and static assets ----------
             get("/login") { call.respondFile(File(webDir, "public/index.html")) }
             get("/my-devices") { call.respondFile(File(webDir, "public/index.html")) }
+
+            // Common OS captive-portal probe paths. Handle them directly so an unpaid client
+            // gets the portal even if the catch-all fallback route is not reached.
+            val captiveProbePaths = listOf(
+                "/generate_204", "/gen_204", "/hotspot-detect.html", "/library/test/success.html",
+                "/connecttest.txt", "/ncsi.txt", "/canonical.html"
+            )
+            for (probePath in captiveProbePaths) {
+                get(probePath) { handleCaptiveProbe(call, probePath) }
+            }
+
             staticFiles("/", File(webDir, "public"), "index.html")
 
             // ---------- captive portal fallback ----------
@@ -1200,7 +1232,14 @@ class PortalServer(private val context: Context) {
                     if (sessionManager.isAuthed(ip)) {
                         call.respondText("Not found", ContentType.Text.Plain, HttpStatusCode.NotFound)
                     } else {
-                        call.respondRedirect("/login", permanent = false)
+                        // Root mode sends client HTTP probes here. Use the absolute portal address so
+                        // the client leaves the probe host and opens the real sign-in page.
+                        val host = gate.host()
+                        if (host.isNotEmpty()) {
+                            call.respondRedirect("http://$host:$PORT/login", permanent = false)
+                        } else {
+                            call.respondRedirect("/login", permanent = false)
+                        }
                     }
                 }
             }
@@ -1208,6 +1247,34 @@ class PortalServer(private val context: Context) {
     }
 
     // ------------------------------------------------------------------ helpers
+    private suspend fun handleCaptiveProbe(call: ApplicationCall, path: String) {
+        val normalized = path.trimEnd('/').lowercase()
+        val ip = call.clientIp()
+        val session = try { restoreSession(ip) } catch (_: Exception) { null }
+        val noCache = {
+            call.response.headers.append("Cache-Control", "no-store, no-cache, must-revalidate, private, max-age=0")
+            call.response.headers.append("Pragma", "no-cache")
+            call.response.headers.append("Expires", "0")
+        }
+        if (session != null) {
+            noCache()
+            when (normalized) {
+                "/generate_204", "/gen_204" -> call.respond(HttpStatusCode.NoContent)
+                "/hotspot-detect.html", "/library/test/success.html" ->
+                    call.respondText("<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>", ContentType.Text.Html)
+                "/connecttest.txt" -> call.respondText("Microsoft Connect Test", ContentType.Text.Plain)
+                "/ncsi.txt" -> call.respondText("Microsoft NCSI", ContentType.Text.Plain)
+                "/canonical.html" -> call.respondText("<meta http-equiv=\"refresh\" content=\"0;url=about:blank\">", ContentType.Text.Html)
+                else -> call.respond(HttpStatusCode.NoContent)
+            }
+            return
+        }
+        noCache()
+        val host = gate.host()
+        val target = if (host.isNotEmpty()) "http://$host:$PORT/login" else "/login"
+        call.respondRedirect(target, permanent = false)
+    }
+
     private fun gateAllows(ip: String): Boolean = try { restoreSession(ip) != null } catch (_: Exception) { false }
 
     // Gate state shared by the admin dashboard, the portal and the public config.
@@ -1237,12 +1304,18 @@ class PortalServer(private val context: Context) {
 
     private fun hotspotSnapshot(base: JsonObject = hotspot.status()): JsonObject {
         val g = gateJson()
+        val cap = captive.status()
         return buildJsonObject {
             base.forEach { (k, v) -> put(k, v) }
             put("gate", g)
             put("proxyHost", g.str("proxyHost") ?: "")
             put("proxyPort", g.int("proxyPort") ?: GateProxy.PORT)
             put("portalUrl", g.str("portalUrl") ?: "")
+            put("captive", buildJsonObject {
+                put("active", cap.running)
+                put("root", cap.root)
+                put("message", cap.message)
+            })
         }
     }
 

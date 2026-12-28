@@ -20,12 +20,16 @@ import java.util.concurrent.TimeUnit
  * Some phones refuse to start the hotspot while the portal VPN is up, and Android only lets the
  * app start the hotspot while SynthNetGo is on screen. So start() stops the portal VPN first and
  * reports clear reasons when the hotspot still cannot start.
+ *
+ * The phone's internet source can be mobile data, Wi-Fi or Ethernet. Wi-Fi is not required for the
+ * gate. The app hotspot uses the phone's Wi-Fi radio, and Android picks its SSID and password.
  */
 class HotspotController(private val context: Context, private val onStopped: () -> Unit = {}) {
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
     @Volatile private var active = false
     @Volatile private var ssid: String? = null
     @Volatile private var password: String? = null
+    @Volatile private var security: Int = -1
     @Volatile private var lastMessage: String = "Hotspot not started."
 
     private fun snapshot(ok: Boolean, message: String): JsonObject = buildJsonObject {
@@ -35,6 +39,7 @@ class HotspotController(private val context: Context, private val onStopped: () 
         put("state", if (active) "on" else "off")
         put("ssid", ssid)
         put("password", password)
+        put("security", security)
         put("message", message)
     }
 
@@ -55,19 +60,20 @@ class HotspotController(private val context: Context, private val onStopped: () 
         stopInternal()
         ssid = null
         password = null
+        security = -1
         lastMessage = "Hotspot stopped."
         return snapshot(true, lastMessage)
     }
 
     private fun reasonText(reason: Int): String = when (reason) {
         WifiManager.LocalOnlyHotspotCallback.ERROR_NO_CHANNEL ->
-            "Hotspot could not start: no free Wi-Fi channel. Turn Wi-Fi off and on, then try again."
+            "Hotspot could not start: no free Wi-Fi channel. Turn off the phone's own hotspot, then try again."
         WifiManager.LocalOnlyHotspotCallback.ERROR_INCOMPATIBLE_MODE ->
-            "Hotspot could not start: this phone is in a mode that blocks it. Turn off the phone's own hotspot or tethering, turn Wi-Fi on, keep SynthNetGo on screen, then try again. Some phones cannot run Wi-Fi and hotspot at the same time."
+            "Hotspot could not start: this phone is in a mode that blocks it. Turn off the phone's own hotspot or tethering, keep SynthNetGo on screen, then try again. If it still fails, turn Wi-Fi on and try again. Some phones cannot run Wi-Fi and hotspot at the same time."
         WifiManager.LocalOnlyHotspotCallback.ERROR_TETHERING_DISALLOWED ->
             "Hotspot is blocked on this phone for this app. Check tethering restrictions in the phone settings."
         else ->
-            "Hotspot could not start (code $reason). Turn Wi-Fi on, keep SynthNetGo on screen, then try again."
+            "Hotspot could not start (code $reason). Turn off the phone's own hotspot, keep SynthNetGo on screen, then try again. If it still fails, turn Wi-Fi on and try again."
     }
 
     fun start(): JsonObject {
@@ -86,10 +92,8 @@ class HotspotController(private val context: Context, private val onStopped: () 
             }
         }
 
-        if (!wifi.isWifiEnabled) {
-            return error("Wi-Fi is off. The phone needs Wi-Fi switched on for its own hotspot. Turn on Wi-Fi, then tap Start paid hotspot again.")
-        }
-
+        // Do not require Wi-Fi to be on. Wi-Fi is only one possible internet source. Android
+        // starts the local-only hotspot on the Wi-Fi radio and reports an error if it cannot.
         val latch = CountDownLatch(1)
         var result: JsonObject? = null
         Handler(Looper.getMainLooper()).post {
@@ -101,6 +105,7 @@ class HotspotController(private val context: Context, private val onStopped: () 
                         val cfg = res.wifiConfiguration
                         ssid = cfg?.SSID?.trim('"') ?: "AndroidShare"
                         password = cfg?.preSharedKey ?: ""
+                        security = readSecurity(res)
                         active = true
                         val vpnNote = if (vpnWasOn) " The portal VPN was stopped so the hotspot could start. Start the portal VPN again if you need it." else ""
                         lastMessage = "Paid hotspot started without direct internet. The gate controls who can browse.$vpnNote"
@@ -131,5 +136,13 @@ class HotspotController(private val context: Context, private val onStopped: () 
         }
         latch.await(20, TimeUnit.SECONDS)
         return result ?: error("Hotspot start timed out.")
+    }
+
+    // Security type of the app hotspot, read from the system. -1 when the phone does not say.
+    private fun readSecurity(res: WifiManager.LocalOnlyHotspotReservation): Int {
+        return try {
+            val soft = res.javaClass.getMethod("getSoftApConfiguration").invoke(res) ?: return -1
+            (soft.javaClass.getMethod("getSecurityType").invoke(soft) as? Int) ?: -1
+        } catch (_: Throwable) { -1 }
     }
 }
