@@ -408,66 +408,150 @@ class AdminActivity : ComponentActivity() {
         result.put("current", current)
         result.put("latest", org.json.JSONObject.NULL)
         result.put("updateAvailable", false)
+        var problem = ""
+        // 1. GitHub API. It gives release notes and the exact APK name.
+        var latest: org.json.JSONObject? = null
         try {
-            val conn = java.net.URL("https://api.github.com/repos/anonymikey/SYNTHNET-DESKTOP/releases?per_page=30").openConnection() as java.net.HttpURLConnection
+            val (code, text) = httpGetText("https://api.github.com/repos/anonymikey/SYNTHNET-DESKTOP/releases?per_page=30", current, "application/vnd.github+json")
+            if (code in 200..299) latest = latestFromApiJson(text)
+            else problem = "GitHub API returned HTTP $code"
+        } catch (t: Throwable) {
+            problem = "Release check failed: $t"
+        }
+        // 2. Fallback: the release page redirect has no API rate limit.
+        if (latest == null) {
+            try {
+                latest = latestFromReleaseRedirect(current)
+            } catch (t: Throwable) {
+                if (problem.isEmpty()) problem = "Release check failed: $t"
+            }
+        }
+        if (latest != null) {
+            val ver = latest.optString("version", "")
+            val url = latest.optString("downloadUrl", "")
+            result.put("latest", latest)
+            result.put("updateAvailable", compareVersions(ver, current) > 0 && url.isNotEmpty())
+            result.put("releaseUrl", latest.optString("releaseUrl", ""))
+        } else {
+            // Never report "up to date" when the check did not work.
+            result.put("error", problem.ifEmpty { "No SynthNetGo release was found." })
+        }
+        return result.toString()
+    }
+
+    private fun httpGetText(url: String, current: String, accept: String): Pair<Int, String> {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
             conn.requestMethod = "GET"
             conn.connectTimeout = 10000
             conn.readTimeout = 15000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            conn.setRequestProperty("Accept", accept)
             conn.setRequestProperty("User-Agent", "SynthNetGo/$current")
             val code = conn.responseCode
-            if (code in 200..299) {
-                val text = conn.inputStream.bufferedReader().use { it.readText() }
-                val arr = org.json.JSONArray(text)
-                var best: org.json.JSONObject? = null
-                var bestTime = 0L
-                for (i in 0 until arr.length()) {
-                    val r = arr.optJSONObject(i) ?: continue
-                    val tag = r.optString("tag_name", "")
-                    if (!tag.startsWith("synthnetgo-v", ignoreCase = true)) continue
-                    if (r.optBoolean("draft", false)) continue
-                    val published = r.optString("published_at", r.optString("created_at", ""))
-                    val t = try { java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(published)?.time ?: 0L } catch (_: Throwable) { 0L }
-                    if (t >= bestTime) { bestTime = t; best = r }
-                }
-                if (best != null) {
-                    val tag = best.optString("tag_name", "")
-                    val latestVer = tag.removePrefix("synthnetgo-v").removePrefix("v")
-                    val assets = best.optJSONArray("assets")
-                    var apkUrl = ""
-                    var apkName = ""
-                    var apkSize = 0L
-                    if (assets != null) {
-                        for (i in 0 until assets.length()) {
-                            val a = assets.optJSONObject(i) ?: continue
-                            val name = a.optString("name", "")
-                            if (name.endsWith(".apk", ignoreCase = true)) {
-                                apkUrl = a.optString("browser_download_url", "")
-                                apkName = name
-                                apkSize = a.optLong("size", 0)
-                                break
-                            }
-                        }
-                    }
-                    val latestObj = org.json.JSONObject()
-                    latestObj.put("version", latestVer)
-                    latestObj.put("tag", tag)
-                    latestObj.put("name", best.optString("name", tag))
-                    latestObj.put("publishedAt", best.optString("published_at", ""))
-                    latestObj.put("notes", best.optString("body", "").take(4000))
-                    latestObj.put("downloadUrl", apkUrl)
-                    latestObj.put("fileName", apkName)
-                    latestObj.put("size", apkSize)
-                    result.put("latest", latestObj)
-                    result.put("updateAvailable", compareVersions(latestVer, current) > 0 && apkUrl.isNotEmpty())
-                    result.put("releaseUrl", best.optString("html_url", ""))
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            return code to text
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun latestFromApiJson(text: String): org.json.JSONObject? {
+        val arr = org.json.JSONArray(text)
+        var best: org.json.JSONObject? = null
+        var bestTime = 0L
+        for (i in 0 until arr.length()) {
+            val r = arr.optJSONObject(i) ?: continue
+            val tag = r.optString("tag_name", "")
+            if (!tag.startsWith("synthnetgo-v", ignoreCase = true)) continue
+            if (r.optBoolean("draft", false)) continue
+            val published = r.optString("published_at", r.optString("created_at", ""))
+            val t = try { java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(published)?.time ?: 0L } catch (_: Throwable) { 0L }
+            if (best == null || t > bestTime) { bestTime = t; best = r }
+        }
+        val bestRelease = best ?: return null
+        val tag = bestRelease.optString("tag_name", "")
+        val assets = bestRelease.optJSONArray("assets")
+        var apkUrl = ""
+        var apkName = ""
+        var apkSize = 0L
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val a = assets.optJSONObject(i) ?: continue
+                val name = a.optString("name", "")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    apkUrl = a.optString("browser_download_url", "")
+                    apkName = name
+                    apkSize = a.optLong("size", 0)
+                    break
                 }
             }
-            conn.disconnect()
-        } catch (t: Throwable) {
-            result.put("error", t.toString())
         }
-        return result.toString()
+        if (apkUrl.isEmpty()) return null
+        val latestObj = org.json.JSONObject()
+        latestObj.put("version", tag.removePrefix("synthnetgo-v").removePrefix("v"))
+        latestObj.put("tag", tag)
+        latestObj.put("name", bestRelease.optString("name", tag))
+        latestObj.put("publishedAt", bestRelease.optString("published_at", ""))
+        latestObj.put("notes", bestRelease.optString("body", "").take(4000))
+        latestObj.put("downloadUrl", apkUrl)
+        latestObj.put("fileName", apkName)
+        latestObj.put("size", apkSize)
+        latestObj.put("releaseUrl", bestRelease.optString("html_url", "https://github.com/anonymikey/SYNTHNET-DESKTOP/releases/tag/$tag"))
+        return latestObj
+    }
+
+    private fun latestFromReleaseRedirect(current: String): org.json.JSONObject? {
+        val base = "https://github.com/anonymikey/SYNTHNET-DESKTOP/releases/latest"
+        val conn = java.net.URL(base).openConnection() as java.net.HttpURLConnection
+        val location: String
+        try {
+            conn.requestMethod = "GET"
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("User-Agent", "SynthNetGo/$current")
+            if (conn.responseCode !in 300..399) return null
+            location = conn.getHeaderField("Location") ?: return null
+        } finally {
+            conn.disconnect()
+        }
+        val resolved = java.net.URL(java.net.URL(base), location).toString()
+        val tag = resolved.substringAfter("/releases/tag/", "").substringBefore("?").substringBefore("#")
+        if (!tag.startsWith("synthnetgo-v", ignoreCase = true)) return null
+        val apkUrl = "https://github.com/anonymikey/SYNTHNET-DESKTOP/releases/download/$tag/app-debug.apk"
+        val size = apkSizeOrNull(apkUrl, current) ?: return null
+        val latestObj = org.json.JSONObject()
+        latestObj.put("version", tag.removePrefix("synthnetgo-v").removePrefix("v"))
+        latestObj.put("tag", tag)
+        latestObj.put("name", tag)
+        latestObj.put("publishedAt", "")
+        latestObj.put("notes", "")
+        latestObj.put("downloadUrl", apkUrl)
+        latestObj.put("fileName", "app-debug.apk")
+        latestObj.put("size", size)
+        latestObj.put("releaseUrl", "https://github.com/anonymikey/SYNTHNET-DESKTOP/releases/tag/$tag")
+        return latestObj
+    }
+
+    private fun apkSizeOrNull(url: String, current: String): Long? {
+        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            conn.requestMethod = "GET"
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 10000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("User-Agent", "SynthNetGo/$current")
+            conn.setRequestProperty("Range", "bytes=0-0")
+            val code = conn.responseCode
+            if (code !in 200..299) return null
+            val total = conn.getHeaderField("Content-Range")?.substringAfter('/', "")?.trim()?.toLongOrNull()
+            if (total != null && total > 0) return total
+            val len = conn.contentLengthLong
+            return if (code == 200 && len > 0) len else null
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun compareVersions(a: String, b: String): Int {
