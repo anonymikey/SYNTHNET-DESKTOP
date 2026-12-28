@@ -12,12 +12,25 @@ android {
         applicationId = "com.synthnetgo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "0.0.23"
+        versionCode = 24
+        versionName = "0.0.24"
+    }
+
+    signingConfigs {
+        create("shared") {
+            storeFile = rootProject.file("keystore/synthnetgo-release.jks")
+            storePassword = "synthnetgo-release"
+            keyAlias = "synthnetgo"
+            keyPassword = "synthnetgo-release"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("shared")
+        }
         release {
+            signingConfig = signingConfigs.getByName("shared")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
