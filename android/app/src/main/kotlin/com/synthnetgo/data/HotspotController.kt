@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.synthnetgo.service.PortalVpnService
-import com.synthnetgo.util.SettingsStore
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -16,43 +15,34 @@ import java.util.concurrent.TimeUnit
 /**
  * Hotspot control for SynthNetGo. Android has no public API to start a full internet-sharing
  * hotspot from a normal app, so this uses LocalOnlyHotspot (API 26+) which shares Wi-Fi between
- * nearby devices without internet.
+ * nearby devices without internet. The gate proxy then gives paid clients internet.
  *
  * Some phones refuse to start the hotspot while the portal VPN is up, and Android only lets the
  * app start the hotspot while SynthNetGo is on screen. So start() stops the portal VPN first and
  * reports clear reasons when the hotspot still cannot start.
  */
-class HotspotController(private val context: Context, private val settings: SettingsStore) {
+class HotspotController(private val context: Context, private val onStopped: () -> Unit = {}) {
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
     @Volatile private var active = false
     @Volatile private var ssid: String? = null
     @Volatile private var password: String? = null
     @Volatile private var lastMessage: String = "Hotspot not started."
 
-    fun defaults(): JsonObject = buildJsonObject {
-        put("ssid", settings.hotspotSsid)
-        put("password", settings.hotspotPassword)
-    }
-
-    fun status(): JsonObject = buildJsonObject {
-        put("ok", true)
+    private fun snapshot(ok: Boolean, message: String): JsonObject = buildJsonObject {
+        put("ok", ok)
         put("supported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
         put("active", active)
         put("state", if (active) "on" else "off")
-        put("clients", 0)
         put("ssid", ssid)
         put("password", password)
-        put("message", lastMessage)
-        put("defaults", defaults())
+        put("message", message)
     }
 
-    private fun error(message: String, needsWifi: Boolean = false): JsonObject {
+    fun status(): JsonObject = snapshot(true, lastMessage)
+
+    private fun error(message: String): JsonObject {
         lastMessage = message
-        return buildJsonObject {
-            put("ok", false); put("active", active); put("state", if (active) "on" else "off")
-            put("clients", 0); put("message", message); put("needsWifi", needsWifi)
-            put("ssid", ssid); put("password", password); put("defaults", defaults())
-        }
+        return snapshot(false, message)
     }
 
     private fun stopInternal() {
@@ -63,12 +53,10 @@ class HotspotController(private val context: Context, private val settings: Sett
 
     fun stop(): JsonObject {
         stopInternal()
-        ssid = null; password = null
+        ssid = null
+        password = null
         lastMessage = "Hotspot stopped."
-        return buildJsonObject {
-            put("ok", true); put("active", false); put("state", "off"); put("clients", 0)
-            put("message", lastMessage); put("defaults", defaults())
-        }
+        return snapshot(true, lastMessage)
     }
 
     private fun reasonText(reason: Int): String = when (reason) {
@@ -84,11 +72,7 @@ class HotspotController(private val context: Context, private val settings: Sett
 
     fun start(): JsonObject {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return error("Hotspot control needs Android 8 or newer.")
-        if (active) return buildJsonObject {
-            put("ok", true); put("active", true); put("state", "on"); put("clients", 0)
-            put("ssid", ssid); put("password", password)
-            put("message", lastMessage); put("defaults", defaults())
-        }
+        if (active) return snapshot(true, lastMessage)
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             ?: return error("Wi-Fi service is not available on this phone.")
 
@@ -103,7 +87,7 @@ class HotspotController(private val context: Context, private val settings: Sett
         }
 
         if (!wifi.isWifiEnabled) {
-            return error("Wi-Fi is off. Android needs Wi-Fi switched on to start the hotspot. Tap \"Wi-Fi settings\", turn Wi-Fi on, then tap Start hotspot again.", needsWifi = true)
+            return error("Wi-Fi is off. The phone needs Wi-Fi switched on for its own hotspot. Turn on Wi-Fi, then tap Start paid hotspot again.")
         }
 
         val latch = CountDownLatch(1)
@@ -119,13 +103,8 @@ class HotspotController(private val context: Context, private val settings: Sett
                         password = cfg?.preSharedKey ?: ""
                         active = true
                         val vpnNote = if (vpnWasOn) " The portal VPN was stopped so the hotspot could start. Start the portal VPN again if you need it." else ""
-                        lastMessage = "Local-only hotspot started. This shares Wi-Fi without internet.$vpnNote"
-                        result = buildJsonObject {
-                            put("ok", true); put("active", true); put("state", "on"); put("clients", 0)
-                            put("ssid", ssid); put("password", password)
-                            put("vpnStopped", vpnWasOn)
-                            put("message", lastMessage); put("defaults", defaults())
-                        }
+                        lastMessage = "Paid hotspot started without direct internet. The gate controls who can browse.$vpnNote"
+                        result = snapshot(true, lastMessage)
                         latch.countDown()
                     }
 
@@ -139,6 +118,7 @@ class HotspotController(private val context: Context, private val settings: Sett
                         active = false
                         reservation = null
                         lastMessage = "Hotspot stopped by the system."
+                        try { onStopped() } catch (_: Exception) { }
                     }
                 }, Handler(Looper.getMainLooper()))
             } catch (e: SecurityException) {

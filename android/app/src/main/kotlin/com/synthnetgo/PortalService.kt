@@ -24,7 +24,7 @@ class PortalService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("SynthNetGo")
-            .setContentText("Portal server running on port ${com.synthnetgo.server.PortalServer.PORT}")
+            .setContentText("Portal server is running. Start the paid hotspot in the dashboard to turn the gate ON.")
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()

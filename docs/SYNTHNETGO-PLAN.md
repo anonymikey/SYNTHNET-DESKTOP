@@ -23,10 +23,11 @@ SynthNetGo is a mobile hotspot manager. It turns an Android phone into a paid Wi
 
 ## Android platform limits (be honest)
 
-- Android stock builds do not allow true DNS spoofing or packet gating without root.
-- Plan: use Android `VpnService` to run a local DNS + redirect layer for the captive portal, and `ConnectivityManager` tethering for the hotspot. This needs no root but has limits on some vendors.
+- Android stock builds do not allow transparent packet gating of hotspot clients without root. A `VpnService` only covers apps on the operator phone.
+- Paid hotspot gate: the app starts a `LocalOnlyHotspot`, so clients have no direct internet. A gated proxy on the phone lets only paid client IP addresses reach the internet through HTTP and HTTPS. Clients set the Wi-Fi proxy after they pay. Unpaid clients reach only the portal.
+- Limits of the paid hotspot gate: apps that ignore the Wi-Fi proxy setting, and protocols that need a direct connection (UDP, many games), do not get internet. The phone's normal hotspot is not gated. Fully transparent enforcement needs a separate gate router or root.
 - Some phones (Samsung/Xiaomi) restrict hotspot APIs; test on real devices.
-- WinDivert-style gate is not available on Android; the VPN layer is the replacement.
+- WinDivert-style gate is not available on Android; the local gate proxy is the replacement.
 
 ## Architecture
 

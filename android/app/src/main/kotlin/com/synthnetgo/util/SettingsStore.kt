@@ -174,11 +174,4 @@ class SettingsStore(context: Context) {
         prefs.edit().remove("adminRecoverySalt").remove("adminRecoveryHash").apply()
     }
 
-    var hotspotSsid: String
-        get() = prefs.getString("hotspotSsid", "SynthNetGo") ?: "SynthNetGo"
-        set(value) { prefs.edit().putString("hotspotSsid", value).apply() }
-
-    var hotspotPassword: String
-        get() = prefs.getString("hotspotPassword", "synthnetgo") ?: "synthnetgo"
-        set(value) { prefs.edit().putString("hotspotPassword", value).apply() }
 }

@@ -63,6 +63,16 @@
     try { window.Greeting.render(box, cfg.greeting, { now: Date.now() + clockOffset, brand: cfg.brand.name, support: cfg.payment.supportPhone }); }
     catch (e) { box.hidden = true; console.warn('[greeting]', e); }
   }
+  function renderProxyHelp() {
+    const box = $('proxyHelp'); if (!box) return;
+    const g = cfg && cfg.gate;
+    const on = !!(g && g.enforced && g.proxyHost);
+    box.classList.toggle('hidden', !on);
+    if (on) {
+      $('proxyHelpHost').textContent = g.proxyHost;
+      $('proxyHelpPort').textContent = String(g.proxyPort || 8081);
+    }
+  }
   async function loadConfig() {
     cfg = await (await fetch('/api/config')).json();
     if (cfg.greeting) clockOffset = cfg.greeting.serverNow - Date.now();
@@ -70,7 +80,7 @@
     if (cfg.portalUrl) $('portalFallbackLink').href = cfg.portalUrl;
     document.title = cfg.brand.name + ' – Wi-Fi Login';
     applyTheme(cfg.theme); applyLogo(cfg.brand);
-    renderTiers(); renderGreeting(); reconnectCopy(); prepareSound();
+    renderTiers(); renderGreeting(); reconnectCopy(); prepareSound(); renderProxyHelp();
     const p = cfg.payment;
     $('payMethod').textContent = p.method; $('payTill').textContent = p.till; $('payName').textContent = p.accountName; $('support').textContent = p.supportPhone;
     $('payHow').replaceChildren(...p.instructions.map((s) => el('li', null, s)));
@@ -423,7 +433,7 @@
   setInterval(() => { if (!document.hidden) renderGreeting(); }, 20 * 1000);          // clock + period change (e.g. 11:59 -> 12:00)
   setInterval(async () => {                                                            // pick up admin edits without a page reload
     if (document.hidden || !cfg) return;
-    try { const latest = await (await fetch('/api/config')).json(); cfg.greeting = latest.greeting; cfg.brand = latest.brand; cfg.sound = latest.sound; prepareSound(); clockOffset = latest.greeting.serverNow - Date.now(); renderGreeting(); } catch { /* offline: keep what is shown */ }
+    try { const latest = await (await fetch('/api/config')).json(); cfg.greeting = latest.greeting; cfg.brand = latest.brand; cfg.sound = latest.sound; cfg.gate = latest.gate; prepareSound(); clockOffset = latest.greeting.serverNow - Date.now(); renderGreeting(); renderProxyHelp(); } catch { /* offline: keep what is shown */ }
   }, 60 * 1000);
   refreshStatus();
   if (devicesPage) loadMyDevices();

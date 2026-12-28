@@ -79,7 +79,8 @@ class PortalServer(private val context: Context) {
     val finance = FinanceService(portalRepo)
     val income = IncomeService(portalRepo, voucherRepo, pay, sms, finance)
     val backup = BackupService(context)
-    val hotspot = HotspotController(context, settings)
+    val gate = GateProxy(context) { ip -> gateAllows(ip) }
+    val hotspot = HotspotController(context) { try { gate.stop() } catch (_: Exception) { } }
 
     private val webDir = File(context.filesDir, "web")
     private var server: ApplicationEngine? = null
@@ -143,6 +144,8 @@ class PortalServer(private val context: Context) {
     }
 
     fun stop() {
+        try { gate.stop() } catch (_: Exception) { }
+        try { hotspot.stop() } catch (_: Exception) { }
         try { server?.stop(1000, 2000) } catch (_: Exception) { }
         ready = false
     }
@@ -543,10 +546,7 @@ class PortalServer(private val context: Context) {
                     call.respond(buildJsonObject {
                         put("clients", JsonArray(rows))
                         put("now", now)
-                        put("gate", buildJsonObject {
-                            put("active", true); put("enforced", false)
-                            put("reason", "SynthNetGo portal VPN layer (DNS + HTTP redirect).")
-                        })
+                        put("gate", gateJson())
                         put("outage", outage.status())
                     })
                 }
@@ -683,29 +683,46 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.20")
+                        put("currentVersion", "0.0.22")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
                     })
                 }
 
-                get("/hotspot") { call.respond(hotspot.status()) }
+                get("/hotspot") { call.respond(hotspotSnapshot()) }
                 post("/hotspot") {
-                    val body = call.bodyObject()
-                    val action = body.str("action")
-                    val result = when (action) {
-                        "stop" -> hotspot.stop()
-                        "start", "apply" -> {
-                            body.str("ssid")?.takeIf { it.isNotBlank() }?.let { settings.hotspotSsid = it.take(32) }
-                            body.str("password")?.takeIf { it.length >= 8 }?.let { settings.hotspotPassword = it.take(63) }
-                            hotspot.start()
+                    val result = when (call.bodyObject().str("action")) {
+                        "stop" -> {
+                            gate.stop()
+                            hotspotSnapshot(withMessage(hotspot.stop(), "Paid hotspot is off. The payment gate is OFF."))
                         }
-                        else -> buildJsonObject { put("error", "Bad action."); put("ok", false) }
+                        "start" -> {
+                            val started = hotspot.start()
+                            if (started.bool("ok") != true) {
+                                gate.stop()
+                                hotspotSnapshot(started)
+                            } else {
+                                val proxy = gate.start()
+                                if (proxy.running) {
+                                    hotspotSnapshot(withMessage(started, "Paid hotspot is on. The payment gate is ON. Unpaid clients have no internet."))
+                                } else {
+                                    // Fail closed: never leave a hotspot running without its gate.
+                                    try { hotspot.stop() } catch (_: Exception) { }
+                                    gate.stop()
+                                    hotspotSnapshot(buildJsonObject {
+                                        put("ok", false); put("active", false); put("state", "off")
+                                        put("message", "The paid hotspot did not start: ${proxy.message} No hotspot was left running.")
+                                    })
+                                }
+                            }
+                        }
+                        else -> {
+                            call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Bad action."); put("ok", false) })
+                            return@post
+                        }
                     }
-                    if (action != "start" && action != "apply" && action != "stop") {
-                        call.respond(HttpStatusCode.BadRequest, result)
-                    } else call.respond(result)
+                    call.respond(result)
                 }
 
                 get("/outage") { call.respond(outage.status()) }
@@ -1191,6 +1208,44 @@ class PortalServer(private val context: Context) {
     }
 
     // ------------------------------------------------------------------ helpers
+    private fun gateAllows(ip: String): Boolean = try { restoreSession(ip) != null } catch (_: Exception) { false }
+
+    // Gate state shared by the admin dashboard, the portal and the public config.
+    private fun gateJson(): JsonObject {
+        val hs = hotspot.status()
+        val hotspotOn = hs.bool("active") == true
+        val gs = gate.status()
+        val on = hotspotOn && gs.running
+        val reason = when {
+            on -> ""
+            !hotspotOn -> "Hotspot is off. Start the paid hotspot to turn the gate ON."
+            else -> gs.message.ifBlank { "The gate proxy is not running. Stop the paid hotspot, then start it again." }
+        }
+        return buildJsonObject {
+            put("active", on); put("enforced", on); put("reason", reason)
+            put("proxyHost", gs.host)
+            put("proxyPort", gs.port)
+            put("portalUrl", if (gs.host.isNotEmpty()) "http://${gs.host}:$PORT/login" else "")
+            put("connections", gs.activeConnections)
+        }
+    }
+
+    private fun withMessage(base: JsonObject, message: String): JsonObject = buildJsonObject {
+        base.forEach { (k, v) -> if (k != "message") put(k, v) }
+        put("message", message)
+    }
+
+    private fun hotspotSnapshot(base: JsonObject = hotspot.status()): JsonObject {
+        val g = gateJson()
+        return buildJsonObject {
+            base.forEach { (k, v) -> put(k, v) }
+            put("gate", g)
+            put("proxyHost", g.str("proxyHost") ?: "")
+            put("proxyPort", g.int("proxyPort") ?: GateProxy.PORT)
+            put("portalUrl", g.str("portalUrl") ?: "")
+        }
+    }
+
     private fun ApplicationCall.clientIp(): String {
         val forwarded = request.header("X-Forwarded-For")
         if (!forwarded.isNullOrBlank()) return forwarded.split(",").first().trim()
@@ -1271,6 +1326,7 @@ class PortalServer(private val context: Context) {
             put("sms", buildJsonObject { put("receipts", receipts) })
             put("theme", JsonObject(themeOut))
             put("portalUrl", "http://localhost:$PORT/login")
+            put("gate", gateJson())
         }
     }
 

@@ -189,30 +189,15 @@
     };
   }
 
-  /* ---------- Hotspot ---------- */
-  function showHotspot(d, fill) {
-    $('hState').textContent = d.state || 'unknown'; $('hSsid').textContent = d.ssid || '–';
-    $('hClients').textContent = d.clients ?? '–';
-    $('hMsg').textContent = d.ok ? (d.message === 'ok' ? '' : d.message) : '⚠ ' + d.message;
-    if (fill && d.defaults) { $('hSsidIn').value = d.defaults.ssid; $('hPassIn').value = d.defaults.password; }
-  }
-  async function loadHotspot(fill) { try { showHotspot(await api('/hotspot'), fill); } catch (e) { $('hMsg').textContent = e.message; } }
-  document.querySelectorAll('[data-hs]').forEach((b) => b.onclick = async () => {
-    $('hMsg').textContent = 'Working… (can take ~10 seconds)';
-    document.querySelectorAll('[data-hs]').forEach((x) => x.disabled = true);
-    try { showHotspot(await api('/hotspot', { method: 'POST', body: { action: b.dataset.hs, ssid: $('hSsidIn').value.trim(), password: $('hPassIn').value } })); }
-    catch (e) { $('hMsg').textContent = '⚠ ' + e.message; }
-    finally { document.querySelectorAll('[data-hs]').forEach((x) => x.disabled = false); }
-  });
-
   /* ---------- Gate + payments ---------- */
   function showGate(g) {
     const s = $('statGate'), r = $('gateReason');
     if (!g) return;
-    s.textContent = g.active ? 'ON' : 'OFF';
-    s.className = 'text-2xl font-extrabold ' + (g.active ? 'text-emerald-400' : 'text-rose-400');
-    if (g.active) r.classList.add('hidden');
-    else { r.textContent = 'Internet gate is OFF: unpaid devices can browse freely. ' + (g.reason || ''); r.classList.remove('hidden'); }
+    const on = !!(g.active && g.enforced !== false);
+    s.textContent = on ? 'ON' : 'OFF';
+    s.className = 'text-2xl font-extrabold ' + (on ? 'text-emerald-400' : 'text-rose-400');
+    if (on) r.classList.add('hidden');
+    else { r.textContent = 'Payment gate is OFF. ' + (g.reason || ''); r.classList.remove('hidden'); }
   }
   async function loadPayments() {
     const { enabled, payments } = await api('/payments');
@@ -530,7 +515,11 @@
     const native = window.SynthNative;
     const section = $('hotspotSection');
     if (!section) return;
+    let gateInfo = null;
+    let lastPaidSsid = '';
+    const PROXY_PORT = 8081;
     const portalUrl = () => {
+      if (gateInfo) return gateInfo.portalUrl || '';
       let ip = '';
       try {
         ip = (native && native.portalIpAddress && native.portalIpAddress())
@@ -538,6 +527,10 @@
       } catch (e) { ip = ''; }
       return ip ? `http://${ip}:8080/login` : '';
     };
+    const proxyHost = () => (gateInfo && gateInfo.proxyHost) ? String(gateInfo.proxyHost) : '';
+    const proxyPort = () => Number(gateInfo && gateInfo.proxyPort) || PROXY_PORT;
+    const proxyAddress = () => proxyHost() ? `${proxyHost()}:${proxyPort()}` : '';
+    const gateOn = () => !!(gateInfo && gateInfo.gate && gateInfo.gate.active === true);
     const mark = (ok, label, hint) => {
       const row = el('div', 'status-row');
       const m = el('span', 'status-mark ' + (ok ? 'is-on' : 'is-off'), ok ? '✓' : '✗');
@@ -571,19 +564,28 @@
       const pill = $('hStatePill');
       const stat = $('statHot');
       if (!info) {
-        stateEl.textContent = 'Phone hotspot: status not available';
+        stateEl.textContent = 'Paid hotspot: status not available';
         panel.classList.remove('is-on', 'is-off');
         facts.replaceChildren();
         advice.replaceChildren(adviceItem('Phone controls work only inside the SynthNetGo app.'));
         if (pill) { pill.textContent = 'CHECKING'; pill.className = 'status-pill is-checking'; }
         return;
       }
+      const paid = info.paid || {};
+      const paidOn = paid.active === true;
+      const paidGate = paid.gateOn === true;
       const on = info.on === true;
       const known = info.known !== false;
-      stateEl.textContent = known ? (on ? 'Phone hotspot is ON' : 'Phone hotspot is OFF') : 'Phone hotspot: status unknown';
+      const ungatedNormal = on && !paidOn;
+      stateEl.textContent = paidOn
+        ? (paidGate ? 'Paid hotspot is ON — payment gate ON' : 'Paid hotspot is ON — payment gate OFF')
+        : (ungatedNormal ? 'Phone hotspot is ON — NOT GATED' : (known ? 'Paid hotspot is OFF' : 'Paid hotspot: status unknown'));
       panel.classList.toggle('is-on', on);
       panel.classList.toggle('is-off', known && !on);
-      if (pill) { pill.textContent = on ? 'HOTSPOT ON' : 'HOTSPOT OFF'; pill.className = 'status-pill ' + (on ? 'is-good' : 'is-warn'); }
+      if (pill) {
+        pill.textContent = paidGate ? 'GATE ON' : ungatedNormal ? 'NOT GATED' : 'GATE OFF';
+        pill.className = 'status-pill ' + (paidGate ? 'is-good' : 'is-warn');
+      }
       if (stat) { stat.textContent = on ? 'ON' : 'OFF'; stat.className = 'text-2xl font-extrabold ' + (on ? 'text-emerald-400' : 'text-rose-400'); }
 
       const sec = Number(info.security);
@@ -591,54 +593,55 @@
       const secGood = sec === 1 || sec === 2 || sec === 3;
       const noPassword = sec === 0 || sec === 4 || sec === 5;
       const src = info.source || 'unknown';
-      const shareLabel = info.wifiSharing === 'yes' ? 'Wi-Fi + hotspot together' : info.wifiSharing === 'no' ? 'Wi-Fi sharing not supported' : 'Wi-Fi sharing unknown';
       facts.replaceChildren(
+        factRow('Payment gate', paidGate ? 'ON' : 'OFF', paidGate ? 'good' : 'warn'),
         factRow('Security', secLabel, secGood ? 'good' : (noPassword ? '' : 'warn')),
-        factRow('Internet source', SOURCE_LABELS[src] || 'Could not read', src === 'none' ? 'bad' : (src === 'wifi' && info.wifiSharing === 'no' ? 'warn' : 'good')),
-        factRow('Wi-Fi', info.wifiOn ? 'On' : 'Off', info.wifiOn ? 'good' : ''),
-        factRow('Phone can share Wi-Fi', shareLabel, info.wifiSharing === 'yes' ? 'good' : '')
+        factRow('Internet source', SOURCE_LABELS[src] || 'Could not read', src === 'none' ? 'bad' : 'good'),
+        factRow('Wi-Fi', info.wifiOn ? 'On' : 'Off', '')
       );
 
       advice.replaceChildren();
-      if (!known) {
-        advice.append(adviceItem('The app did not get the hotspot status. Check the phone quick settings and turn the hotspot on to share internet.', 'warn'));
-      } else if (!on) {
-        let tip = 'Hotspot is OFF. Clients cannot join. Turn it on to share internet.';
-        if (info.canStart && !info.writeSettings) tip = 'Hotspot is OFF. Turn it on to share internet. Tap Start hotspot and allow "Modify system settings" so the app can start it for you next time.';
-        else if (!info.canStart) tip = 'Hotspot is OFF. This Android version blocks apps from starting the hotspot. Turn it on in phone settings or tap Start hotspot.';
+      if (ungatedNormal) advice.append(adviceItem('The phone\'s normal hotspot is ON. It is NOT gated, so clients can use your internet without paying. Turn it off in Phone hotspot settings, then tap Start paid hotspot.', 'bad'));
+      if (paidGate) advice.append(adviceItem('Payment gate is ON. Unpaid clients have no internet. They can reach only the portal. Clients that paid get internet through the gate proxy.', 'good'));
+      else if (paidOn) advice.append(adviceItem('The paid hotspot is on, but the gate proxy is not running. Tap Stop paid hotspot, then Start paid hotspot.', 'bad'));
+      else if (!ungatedNormal) {
+        const tip = info.wifiOn
+          ? 'Paid hotspot is OFF. Turn on mobile data, then tap Start paid hotspot.'
+          : 'Paid hotspot is OFF. Turn on Wi-Fi (the phone needs it for its own hotspot) and mobile data, then tap Start paid hotspot.';
         advice.append(adviceItem(tip, 'bad'));
       }
-      if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Good. Clients must enter the password before they can use your internet. You can change this in hotspot settings.', 'good'));
-      else if (sec === 0) advice.append(adviceItem('Hotspot security is Open (no password). Clients can join without a password, so they reach the portal easily. This is your business choice — keep it open or set a password in hotspot settings.', ''));
-      else if (sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + ' (no password). Clients join without a password. This is your business choice — keep it or set a password in hotspot settings.', ''));
-      else advice.append(adviceItem('The app could not read hotspot security. Choose the security you want in hotspot settings (open or WPA2/WPA3 with a password).', 'warn'));
-      if (src === 'mobile') advice.append(adviceItem('Internet source is mobile data. Clients use your mobile data bundle.', 'good'));
-      else if (src === 'wifi') {
-        if (info.wifiSharing === 'yes') advice.append(adviceItem('Internet source is Wi-Fi. This phone can share Wi-Fi and hotspot at the same time, so clients can use your Wi-Fi.', 'good'));
-        else if (info.wifiSharing === 'no') advice.append(adviceItem('Internet source is Wi-Fi, but this phone cannot use Wi-Fi and hotspot together. If clients get no internet, switch the phone to mobile data (Internet settings).', 'warn'));
-        else advice.append(adviceItem('Internet source is Wi-Fi. If clients get no internet after the hotspot starts, switch the phone to mobile data (Internet settings).', 'warn'));
-      } else if (src === 'ethernet') advice.append(adviceItem('Internet source is Ethernet (USB or LAN).', 'good'));
-      else if (src === 'none') advice.append(adviceItem('This phone has no internet now. Turn on mobile data or connect to Wi-Fi.', 'bad'));
-      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients join the hotspot, then scan the QR code in Client poster or open the link to buy a package.', ''));
+      if (paidOn) advice.append(adviceItem('Wi-Fi name: ' + (paid.ssid || info.ssid || '–') + '. Clients join this SynthNetGo hotspot. Do not share the phone\'s normal hotspot name.', ''));
+      if (secGood) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Clients must enter the password before they can join.', 'good'));
+      else if (sec === 0 || sec === 4 || sec === 5) advice.append(adviceItem('Hotspot security is ' + secLabel + '. Clients can join without a password. This is your business choice.', ''));
+      else if (!paidOn) advice.append(adviceItem('The app could not read hotspot security. Start the paid hotspot to set a protected SynthNetGo hotspot.', 'warn'));
+      if (src === 'mobile') advice.append(adviceItem('Internet source is mobile data. Paid clients use your mobile data bundle.', 'good'));
+      else if (src === 'wifi') advice.append(adviceItem('Internet source is Wi-Fi. The paid hotspot uses mobile data on most phones. If clients cannot browse after they pay, switch the phone to mobile data.', 'warn'));
+      else if (src === 'ethernet') advice.append(adviceItem('Internet source is Ethernet (USB or LAN).', 'good'));
+      else if (src === 'none') advice.append(adviceItem('This phone has no internet now. Turn on mobile data. Clients cannot browse without the phone\'s internet.', 'bad'));
+      advice.append(adviceItem('Android phones do not send hotspot clients to a sign-in page. Clients join, open the portal link or QR code, then pay.', ''));
+      if (paidGate && proxyHost()) advice.append(adviceItem('After a client pays, they must set the Wi-Fi proxy to ' + proxyAddress() + '. Apps that ignore the Wi-Fi proxy will not get internet.', ''));
+      else advice.append(adviceItem('Start the paid hotspot to get the proxy address for clients.', ''));
     }
     function refreshDeviceStatus() {
       const box = $('deviceStatus');
       if (!box) return;
       const url = portalUrl();
       const linkEl = $('clientPortalLink');
-      if (linkEl) linkEl.textContent = url || 'Turn on Wi-Fi or the phone hotspot to get the link.';
+      if (linkEl) linkEl.textContent = url || 'Start the paid hotspot to get the link.';
       const wifi = !!native && !!native.isWifiEnabled();
       const perm = !!native && !!native.hasHotspotPermission();
-      const vpn = !!native && !!native.isVpnActive();
       const info = readHotspotInfo();
-      const phoneOn = !!info && info.on === true;
-      box.replaceChildren(
-        mark(phoneOn, 'Phone hotspot', phoneOn ? 'on' : (info && info.known === false ? 'status unknown — turn it on to share internet' : 'off — turn it on to share internet')),
-        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'off'),
-        mark(perm, 'Hotspot permission', perm ? 'allowed' : 'needed for local-only hotspot'),
-        mark(vpn, 'Portal VPN', vpn ? 'on' : 'off'),
+      const paid = (info && info.paid) || {};
+      const normalOn = !!(info && info.on === true && paid.active !== true);
+      const paidOn = paid.active === true;
+      const rows = [
+        mark(gateOn(), 'Paid hotspot + payment gate', gateOn() ? 'on' : (paidOn ? 'hotspot on, gate off — restart the paid hotspot' : 'off — tap Start paid hotspot')),
+        mark(wifi, 'Wi-Fi', wifi ? 'on' : 'off — the phone needs Wi-Fi on for its hotspot'),
+        mark(perm, 'Hotspot permission', perm ? 'allowed' : 'needed for the paid hotspot'),
         hotspotLine
-      );
+      ];
+      if (normalOn) rows.splice(3, 0, mark(false, 'Normal phone hotspot', 'on — NOT GATED; turn it off in Phone hotspot settings'));
+      box.replaceChildren(...rows);
       const permBtn = $('permissionBtn');
       if (permBtn) {
         permBtn.classList.toggle('hidden', !native || perm);
@@ -654,53 +657,80 @@
       // so calling it returned 401, ran lock() and cleared the password the operator was typing.
       if (token) {
         api('/hotspot').then((d) => {
+          gateInfo = d;
           const active = !!d.active;
-          const m = el('span', 'status-mark ' + (active ? 'is-on' : 'is-muted'), active ? '✓' : '·');
+          const g = d.gate || {};
+          const on = !!(active && g.active === true);
+          const m = el('span', 'status-mark ' + (on ? 'is-on' : 'is-muted'), on ? '✓' : '·');
           const body = el('span');
-          body.append(el('span', 'status-label', 'Local-only hotspot'));
-          body.append(el('span', 'status-hint', active ? (' — on' + (d.ssid ? ' · ' + d.ssid : '')) : ' — off (test mode, no internet)'));
+          body.append(el('span', 'status-label', 'Paid hotspot'));
+          body.append(el('span', 'status-hint', on
+            ? (' — on · ' + (d.ssid || 'SynthNetGo') + ' · gate ON')
+            : (active ? ' — on · gate OFF (restart it)' : ' — off · gate OFF')));
           hotspotLine.replaceChildren(m, body);
+          const proxyEl = $('gateProxyAddress');
+          if (proxyEl) proxyEl.textContent = (g.host ? (g.host + ':' + (g.port || PROXY_PORT)) : 'Start the paid hotspot first.');
+          // The app creates a fresh hotspot name for each paid session. Keep the poster in step.
+          if (d.active && d.ssid && d.ssid !== lastPaidSsid) {
+            lastPaidSsid = d.ssid;
+            if (posterSsidIn) posterSsidIn.value = d.ssid;
+            if (posterPassIn) posterPassIn.value = d.password || '';
+            savePoster();
+          }
+          updatePoster();
         }).catch(() => {
-          hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Local-only hotspot'));
+          hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Paid hotspot'));
         });
       } else {
-        hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Local-only hotspot'));
+        hotspotLine.replaceChildren(el('span', 'status-mark is-muted', '·'), el('span', 'status-hint', 'Paid hotspot'));
       }
     }
     const startBtn = $('startHotspotBtn');
     const setStartBusy = (busy) => { if (startBtn) startBtn.disabled = busy; };
-    window.__synthHotspotStatus = (message) => { $('deviceMsg').textContent = message || 'Starting phone hotspot…'; };
-    window.__synthHotspotResult = (ok, message, auto) => {
-      setStartBusy(false);
-      if (ok) {
-        $('deviceMsg').textContent = message || 'Phone hotspot is on.';
-      } else {
-        $('deviceMsg').textContent = message || 'Turn on the phone hotspot in hotspot settings.';
-        if (!auto) { try { if (native && native.openHotspotSettings) native.openHotspotSettings(); } catch (e) {} }
-      }
-      setTimeout(refreshDeviceStatus, 1200);
-    };
     window.__synthRefresh = () => { refreshDeviceStatus(); };
+    const copyProxyBtn = $('copyProxyBtn');
+    if (copyProxyBtn) copyProxyBtn.onclick = async () => {
+      if (!proxyHost()) { toast('Start the paid hotspot first.'); return; }
+      const ok = await copyText(proxyAddress());
+      toast(ok ? 'Proxy address copied' : 'Copy failed. Select the address and copy it.');
+    };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDeviceStatus(); });
     if (native) {
-      if (startBtn) startBtn.onclick = () => {
-        $('deviceMsg').textContent = 'Starting phone hotspot…';
+      if (startBtn) startBtn.onclick = async () => {
+        if (!token) return;
+        $('deviceMsg').textContent = 'Starting paid hotspot and payment gate… This can take a few seconds.';
         setStartBusy(true);
         try {
-          if (native.startPhoneHotspot) native.startPhoneHotspot();
-          else { setStartBusy(false); native.openHotspotSettings(); }
-        } catch (e) { setStartBusy(false); try { native.openHotspotSettings(); } catch (e2) {} }
-        setTimeout(() => setStartBusy(false), 25000);
+          const d = await api('/hotspot', { method: 'POST', body: { action: 'start' } });
+          gateInfo = d;
+          $('deviceMsg').textContent = d.message || (d.ok ? 'Paid hotspot is on. The payment gate is ON.' : 'Could not start the paid hotspot.');
+          if (!d.ok) toast(d.message || 'Could not start the paid hotspot.');
+        } catch (e) {
+          $('deviceMsg').textContent = e.message;
+          toast(e.message);
+        } finally {
+          setStartBusy(false);
+          refreshDeviceStatus();
+          updatePoster();
+        }
       };
       const stopBtn = $('stopHotspotBtn');
-      if (stopBtn) stopBtn.onclick = () => {
-        $('deviceMsg').textContent = 'Turning off phone hotspot…';
-        try { if (native.stopPhoneHotspot) native.stopPhoneHotspot(); } catch (e) {}
-        setTimeout(refreshDeviceStatus, 1500);
+      if (stopBtn) stopBtn.onclick = async () => {
+        if (!token) return;
+        $('deviceMsg').textContent = 'Turning off the paid hotspot and payment gate…';
+        try {
+          const d = await api('/hotspot', { method: 'POST', body: { action: 'stop' } });
+          gateInfo = d;
+          $('deviceMsg').textContent = d.message || 'Paid hotspot is off. The payment gate is OFF.';
+        } catch (e) {
+          $('deviceMsg').textContent = e.message;
+        }
+        refreshDeviceStatus();
+        updatePoster();
       };
-      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened hotspot settings. Turn on the hotspot and choose the security you want there (open or WPA2/WPA3 with a password).'; setTimeout(refreshDeviceStatus, 1500); };
-      $('internetSettingsBtn').onclick = () => { if (native.openInternetSettings) native.openInternetSettings(); else native.openWifiSettings(); $('deviceMsg').textContent = 'Opened internet settings. Choose Wi-Fi or mobile data as the internet source.'; setTimeout(refreshDeviceStatus, 1500); };
-      $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting portal VPN… Allow the connection request.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('hotspotSettingsBtn').onclick = () => { native.openHotspotSettings(); $('deviceMsg').textContent = 'Opened phone hotspot settings. Use it only to turn off a normal hotspot. A normal hotspot is not gated.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('internetSettingsBtn').onclick = () => { if (native.openInternetSettings) native.openInternetSettings(); else native.openWifiSettings(); $('deviceMsg').textContent = 'Opened internet settings. Check that mobile data is on.'; setTimeout(refreshDeviceStatus, 1500); };
+      $('vpnStartBtn').onclick = () => { native.startVpn(); $('deviceMsg').textContent = 'Starting the phone browser VPN… Allow the connection request. It does not cover hotspot clients.'; setTimeout(refreshDeviceStatus, 1500); };
       $('vpnStopBtn').onclick = () => { native.stopVpn(); $('deviceMsg').textContent = 'Portal VPN stopped.'; setTimeout(refreshDeviceStatus, 500); };
       $('wifiSettingsBtn').onclick = () => { native.openWifiSettings(); setTimeout(refreshDeviceStatus, 1500); };
       setInterval(refreshDeviceStatus, 3000);
@@ -849,7 +879,7 @@
     const copyBtn = $('copyPortalLinkBtn');
     if (copyBtn) copyBtn.onclick = async () => {
       const url = portalUrl();
-      if (!url) { toast('Turn on Wi-Fi or the phone hotspot first.'); return; }
+      if (!url) { toast('Start the paid hotspot first.'); return; }
       const ok = await copyText(url);
       toast(ok ? 'Portal link copied' : 'Copy failed. Select the link and copy it.');
     };
@@ -872,7 +902,7 @@
       if (!box) return;
       if (!url) {
         posterQrUrl = null;
-        box.replaceChildren(el('p', 'poster-qr-empty', 'Turn on the phone hotspot or Wi-Fi first. The QR code needs the portal link.'));
+        box.replaceChildren(el('p', 'poster-qr-empty', 'Start the paid hotspot first. The QR code needs the portal link.'));
         return;
       }
       if (url === posterQrUrl) return;
@@ -891,23 +921,23 @@
       if (!$('posterSection')) return;
       const url = portalUrl();
       const linkEl = $('posterLinkText');
-      if (linkEl) linkEl.textContent = url || 'Turn on the phone hotspot or Wi-Fi first.';
+      if (linkEl) linkEl.textContent = url || 'Start the paid hotspot first.';
       const ssid = posterSsidIn ? posterSsidIn.value.trim() : '';
       const pass = posterPassIn ? posterPassIn.value : '';
       const ssidOut = $('posterSsidOut');
       const passOut = $('posterPassOut');
       if (ssidOut) ssidOut.textContent = ssid || 'your hotspot name';
       if (passOut) passOut.textContent = pass || 'no password';
+      const proxy = proxyAddress();
+      const proxyOut = $('posterProxyOut');
+      const proxyText = $('posterProxyText');
+      if (proxyOut) proxyOut.textContent = proxy || 'the proxy address shown in the app';
+      if (proxyText) proxyText.textContent = proxy || 'Start the paid hotspot first.';
       drawPosterQr(url);
     }
     function readPhoneHotspot() {
-      if (!native) return { ssid: '', pass: '' };
-      let ssid = '', pass = '';
-      const info = readHotspotInfo();
-      if (info) { ssid = info.ssid || ''; pass = info.password || ''; }
-      if (!ssid) { try { ssid = (native.hotspotSsid && native.hotspotSsid()) || ''; } catch (e) {} }
-      if (!pass) { try { pass = (native.hotspotPassword && native.hotspotPassword()) || ''; } catch (e) {} }
-      return { ssid: String(ssid), pass: String(pass) };
+      const info = native ? readHotspotInfo() : null;
+      return { ssid: String((info && info.ssid) || ''), pass: String((info && info.password) || '') };
     }
     if (posterSsidIn && !posterSsidIn.value) posterSsidIn.value = readSaved(POSTER_SSID_KEY);
     if (posterPassIn && !posterPassIn.value) posterPassIn.value = readSaved(POSTER_PASS_KEY);
@@ -926,13 +956,13 @@
       savePoster();
       updatePoster();
       if (msg) msg.textContent = (found.ssid || found.pass)
-        ? 'Filled from this phone. Check that the name and password match hotspot settings.'
-        : 'The phone did not give the hotspot name and password. Type them as in hotspot settings.';
+        ? 'Filled from this phone. Check that the name and password match the paid hotspot.'
+        : 'The phone did not give the hotspot name and password. Type them as in the app.';
     };
     const posterCopyBtn = $('posterCopyBtn');
     if (posterCopyBtn) posterCopyBtn.onclick = async () => {
       const url = portalUrl();
-      if (!url) { toast('Turn on Wi-Fi or the phone hotspot first.'); return; }
+      if (!url) { toast('Start the paid hotspot first.'); return; }
       const ok = await copyText(url);
       toast(ok ? 'Portal link copied' : 'Copy failed. Select the link and copy it.');
     };
@@ -944,11 +974,10 @@
   async function start() {
     try { await api('/clients'); } catch (e) { return lock(e.message); }
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
-    await loadTiers(); loadClients(); loadVouchers(); loadHotspot(true); loadPayments().catch(() => {});
+    await loadTiers(); loadClients(); loadVouchers(); loadPayments().catch(() => {});
     loadPortalContent().catch((e) => toast(e.message)); loadTheme().catch((e) => toast(e.message));
     SynthAdmin.onStart.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
     timers.push(setInterval(() => { if (!document.hidden) loadClients().catch(() => {}); }, 5000));
-    timers.push(setInterval(() => { if (!document.hidden) loadHotspot(false); }, 30000));
     timers.push(setInterval(() => { if (!document.hidden) loadPayments().catch(() => {}); }, 15000));
   }
   async function refreshGate(message) {

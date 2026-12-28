@@ -33,12 +33,9 @@ import androidx.core.content.ContextCompat
 import com.synthnetgo.server.PortalServer
 import com.synthnetgo.service.PortalVpnService
 import org.json.JSONObject
-import java.lang.reflect.Proxy
 import java.io.File
-import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -56,19 +53,6 @@ class AdminActivity : ComponentActivity() {
     private var splashShownAt = 0L
     private var splashHidden = false
     private var adminPageReady = false
-    private var autoStartTried = false
-
-    // Last tethering event from TetheringManager: 1 on, 2 off, -1 unknown.
-    @Volatile private var tetherEventState = -1
-    private var tetherEventCallback: Any? = null
-
-    private val writeSettingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (canWriteSettings()) {
-            startPhoneHotspotNow()
-        } else {
-            sendHotspotResult(false, "Permission was not allowed. Turn on the phone hotspot in hotspot settings.")
-        }
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,7 +81,6 @@ class AdminActivity : ComponentActivity() {
         root.addView(splashView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
-        registerTetheringEvents()
         requestHotspotPermissionIfNeeded()
 
         val app = application as SynthNetGoApp
@@ -132,22 +115,6 @@ class AdminActivity : ComponentActivity() {
         if (adminPageReady) sendHotspotRefresh()
     }
 
-    override fun onDestroy() {
-        try {
-            val tm = getSystemService("tethering")
-            val cb = tetherEventCallback
-            if (tm != null && cb != null) {
-                for (m in tm.javaClass.methods) {
-                    if (m.name == "unregisterTetheringEventCallback" && m.parameterTypes.size == 1) {
-                        try { m.invoke(tm, cb); break } catch (_: Throwable) { }
-                    }
-                }
-            }
-        } catch (_: Throwable) { }
-        tetherEventCallback = null
-        super.onDestroy()
-    }
-
     fun requestVpnStart() {
         val prepared: Intent? = VpnService.prepare(this)
         if (prepared != null) vpnPrepareLauncher.launch(prepared) else {
@@ -167,6 +134,8 @@ class AdminActivity : ComponentActivity() {
 
     fun openHotspotSettings() {
         val intents = listOf(
+            Intent("android.settings.WIFI_HOTSPOT"),
+            Intent("com.android.settings.Settings\$WifiHotspotActivity"),
             Intent("android.settings.TETHER_SETTINGS"),
             Intent("com.android.settings.TetherSettings"),
             Intent("com.android.settings.Settings\$TetherSettingsActivity"),
@@ -247,209 +216,14 @@ class AdminActivity : ComponentActivity() {
     private fun onAdminPageReady() {
         if (adminPageReady) return
         adminPageReady = true
-        webView?.postDelayed({
-            sendHotspotRefresh()
-            autoStartHotspotOnOpen()
-        }, 500)
+        // Do not auto-start the phone's normal hotspot. It shares internet without the gate.
+        // The operator starts the paid hotspot from the dashboard so the gate is always on.
+        webView?.postDelayed({ sendHotspotRefresh() }, 500)
     }
 
     private fun sendHotspotRefresh() {
         runOnUiThread {
             try { webView?.evaluateJavascript("window.__synthRefresh && window.__synthRefresh()", null) } catch (_: Exception) { }
-        }
-    }
-
-    // Turn the phone hotspot on when the app opens, if this phone allows apps to start it.
-    private fun autoStartHotspotOnOpen() {
-        if (autoStartTried) return
-        autoStartTried = true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Build.VERSION.SDK_INT >= 36) return
-        if (readHotspotOn() == 1) return
-        if (!canWriteSettings()) {
-            sendHotspotStatus("Hotspot is off. Tap Start hotspot and allow 'Modify system settings', or turn the hotspot on in hotspot settings.")
-            return
-        }
-        if (!hasHotspotPermissions()) {
-            requestHotspotPermissionIfNeeded()
-            return
-        }
-        startPhoneHotspotNow(auto = true)
-    }
-
-    private fun canWriteSettings(): Boolean = try { Settings.System.canWrite(this) } catch (_: Exception) { false }
-
-    private fun sendHotspotResult(ok: Boolean, message: String, auto: Boolean = false) {
-        val js = "window.__synthHotspotResult && window.__synthHotspotResult($ok, ${JSONObject.quote(message)}, $auto)"
-        runOnUiThread {
-            try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { }
-        }
-    }
-
-    private fun sendHotspotStatus(message: String) {
-        val js = "window.__synthHotspotStatus && window.__synthHotspotStatus(${JSONObject.quote(message)})"
-        runOnUiThread {
-            try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { }
-        }
-    }
-
-    // Start the phone's real internet-sharing hotspot when the phone allows it.
-    // Android 11-15 allows this for apps the user gave "Modify system settings" (WRITE_SETTINGS).
-    // Android 16+ and most locked phones refuse; the app then opens hotspot settings instead.
-    fun startPhoneHotspot() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Build.VERSION.SDK_INT >= 36) {
-            sendHotspotResult(false, "This Android version does not allow apps to start the hotspot. Turn it on in hotspot settings.")
-            return
-        }
-        if (!canWriteSettings()) {
-            try {
-                writeSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
-                sendHotspotStatus("Allow 'Modify system settings' for SynthNetGo. The app will start the hotspot when you come back.")
-            } catch (_: Exception) {
-                sendHotspotResult(false, "Allow Modify system settings for SynthNetGo, or turn on the hotspot in hotspot settings.")
-            }
-            return
-        }
-        startPhoneHotspotNow()
-    }
-
-    private fun startPhoneHotspotNow(auto: Boolean = false) {
-        if (PortalVpnService.active) PortalVpnService.stop(this)
-        sendHotspotStatus(if (auto) "Hotspot was off. Turning it on now…" else "Starting phone hotspot…")
-        Thread {
-            val (ok, message) = tryStartTethering()
-            // On a manual failure, the JS callback opens the phone hotspot settings for the user.
-            sendHotspotResult(ok, message, auto)
-            sendHotspotRefresh()
-        }.start()
-    }
-
-    fun stopPhoneHotspot() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Build.VERSION.SDK_INT >= 36) {
-            sendHotspotResult(false, "This Android version does not allow apps to stop the hotspot. Turn it off in hotspot settings.", true)
-            return
-        }
-        sendHotspotStatus("Turning off phone hotspot…")
-        Thread {
-            val (ok, message) = tryStopTethering()
-            sendHotspotResult(ok, message, true)
-            sendHotspotRefresh()
-        }.start()
-    }
-
-    private fun tryStartTethering(): Pair<Boolean, String> {
-        return try {
-            val tm = getSystemService("tethering")
-                ?: return false to "This phone does not offer hotspot control. Turn it on in hotspot settings."
-            val callbackClass = Class.forName("android.net.TetheringManager\$StartTetheringCallback")
-            // Android 12+ uses TetheringRequest; Android 11 takes the type number directly.
-            val requestClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest") }
-                .getOrNull() ?: runCatching { Class.forName("android.net.TetheringRequest") }.getOrNull()
-            val startMethod: java.lang.reflect.Method
-            val requestArg: Any
-            if (requestClass != null) {
-                val builderClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder") }
-                    .getOrNull() ?: Class.forName("android.net.TetheringRequest\$Builder")
-                val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)!!
-                requestArg = builderClass.getMethod("build").invoke(builder)!!
-                startMethod = tm.javaClass.getMethod("startTethering", requestClass, Executor::class.java, callbackClass)
-            } else {
-                requestArg = 0
-                startMethod = tm.javaClass.getMethod("startTethering", Int::class.javaPrimitiveType, Executor::class.java, callbackClass)
-            }
-            val latch = CountDownLatch(1)
-            val outcome = AtomicInteger(-1)
-            val listener = Proxy.newProxyInstance(callbackClass.classLoader, arrayOf(callbackClass)) { proxy, method, args ->
-                when (method.name) {
-                    "onTetheringStarted" -> { outcome.set(0); latch.countDown(); null }
-                    "onTetheringFailed" -> { outcome.set((args?.firstOrNull() as? Int) ?: 1); latch.countDown(); null }
-                    "hashCode" -> System.identityHashCode(proxy)
-                    "equals" -> proxy === args?.firstOrNull()
-                    "toString" -> "SynthNetGoTetheringCallback"
-                    else -> null
-                }
-            }
-            startMethod.invoke(tm, requestArg, Executor { it.run() }, listener)
-            val done = latch.await(15, TimeUnit.SECONDS)
-            when {
-                !done -> false to "The phone did not answer the hotspot request. Turn it on in hotspot settings."
-                outcome.get() == 0 -> true to "Phone hotspot is on. Clients can join it now."
-                outcome.get() == 18 -> true to "Phone hotspot is already on. Clients can join it now."
-                readHotspotOn() == 1 -> true to "Phone hotspot is on. Clients can join it now."
-                outcome.get() == 14 -> false to "This phone does not allow the app to start the hotspot. Turn it on in hotspot settings."
-                else -> false to "The phone could not start the hotspot. Turn it on in hotspot settings."
-            }
-        } catch (_: SecurityException) {
-            false to "This phone does not allow the app to start the hotspot. Turn it on in hotspot settings."
-        } catch (_: Throwable) {
-            false to "This phone does not allow the app to start the hotspot. Turn it on in hotspot settings."
-        }
-    }
-
-    private fun tetheringRequest(): Any {
-        val builderClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest\$Builder") }
-            .getOrNull() ?: Class.forName("android.net.TetheringRequest\$Builder")
-        val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(0)!!
-        return builderClass.getMethod("build").invoke(builder)!!
-    }
-
-    // Turn off the phone hotspot. Uses hidden TetheringManager methods; the phone may refuse.
-    private fun tryStopTethering(): Pair<Boolean, String> {
-        return try {
-            val tm = getSystemService("tethering")
-                ?: return false to "This phone does not offer hotspot control. Turn it off in hotspot settings."
-            val stopCallbackClass = runCatching { Class.forName("android.net.TetheringManager\$StopTetheringCallback") }.getOrNull()
-            val requestClass = runCatching { Class.forName("android.net.TetheringManager\$TetheringRequest") }.getOrNull()
-                ?: runCatching { Class.forName("android.net.TetheringRequest") }.getOrNull()
-            val executor = Executor { it.run() }
-            if (stopCallbackClass != null) {
-                val latch = CountDownLatch(1)
-                val outcome = AtomicInteger(-1)
-                val listener = Proxy.newProxyInstance(stopCallbackClass.classLoader, arrayOf(stopCallbackClass)) { proxy, method, args ->
-                    when (method.name) {
-                        "onTetheringStopped" -> { outcome.set(0); latch.countDown(); null }
-                        "onTetheringFailed" -> { outcome.set(1); latch.countDown(); null }
-                        "hashCode" -> System.identityHashCode(proxy)
-                        "equals" -> proxy === args?.firstOrNull()
-                        "toString" -> "SynthNetGoStopCallback"
-                        else -> null
-                    }
-                }
-                for (m in tm.javaClass.methods) {
-                    if (m.name != "stopTethering") continue
-                    val types = m.parameterTypes
-                    try {
-                        when {
-                            types.size == 3 && requestClass != null && types[0] == requestClass && types[1] == Executor::class.java ->
-                                m.invoke(tm, tetheringRequest(), executor, listener)
-                            types.size == 2 && types[0] == Executor::class.java ->
-                                m.invoke(tm, executor, listener)
-                            else -> continue
-                        }
-                        if (latch.await(10, TimeUnit.SECONDS)) {
-                            return if (outcome.get() == 0) true to "Phone hotspot is off."
-                            else false to "The phone could not turn off the hotspot. Turn it off in hotspot settings."
-                        }
-                    } catch (_: Throwable) { }
-                }
-            }
-            // Older Android 11 hidden API: stopTethering(int) or stopTethering(int, String).
-            for (m in tm.javaClass.methods) {
-                if (m.name != "stopTethering") continue
-                val types = m.parameterTypes
-                try {
-                    if (types.size == 1 && types[0] == Int::class.javaPrimitiveType) {
-                        m.invoke(tm, 0)
-                        return true to "Phone hotspot is off."
-                    }
-                    if (types.size == 2 && types[0] == Int::class.javaPrimitiveType && types[1] == String::class.java) {
-                        m.invoke(tm, 0, packageName)
-                        return true to "Phone hotspot is off."
-                    }
-                } catch (_: Throwable) { }
-            }
-            false to "This phone does not let the app turn off the hotspot. Turn it off in hotspot settings."
-        } catch (_: Throwable) {
-            false to "This phone does not let the app turn off the hotspot. Turn it off in hotspot settings."
         }
     }
 
@@ -489,36 +263,8 @@ class AdminActivity : ComponentActivity() {
         if (ap == 12 || ap == 13) return 1
         if (ap == 10 || ap == 11 || ap == 14) return 0
         connectivityTethering()?.let { return if (it) 1 else 0 }
-        if (tetherEventState == 1) return 1
-        if (tetherEventState == 2) return 0
         if (apInterfaceUp()) return 1
         return -1
-    }
-
-    // Listen for tethering changes so the dashboard status can update at once.
-    private fun registerTetheringEvents() {
-        try {
-            val tm = getSystemService("tethering") ?: return
-            val cbClass = Class.forName("android.net.TetheringManager\$TetheringEventCallback")
-            val proxy = Proxy.newProxyInstance(cbClass.classLoader, arrayOf(cbClass)) { proxy, method, args ->
-                when (method.name) {
-                    "onTetheringStarted" -> { tetherEventState = 1; sendHotspotRefresh() }
-                    "onTetheringStopped" -> { tetherEventState = 2; sendHotspotRefresh() }
-                    "onTetheringFailed" -> { sendHotspotRefresh() }
-                    "onTetheredInterfacesChanged" -> {
-                        val set = args?.firstOrNull() as? Collection<*>
-                        if (set != null) tetherEventState = if (set.isEmpty()) 2 else 1
-                        sendHotspotRefresh()
-                    }
-                    "hashCode" -> System.identityHashCode(proxy)
-                    "equals" -> proxy === args?.firstOrNull()
-                    "toString" -> "SynthNetGoTetheringEvents"
-                    else -> null
-                }
-            }
-            tm.javaClass.getMethod("registerTetheringEventCallback", Executor::class.java, cbClass).invoke(tm, Executor { it.run() }, proxy)
-            tetherEventCallback = proxy
-        } catch (_: Throwable) { }
     }
 
     // What internet connection this phone uses now: wifi, mobile, ethernet, none or unknown.
@@ -549,58 +295,10 @@ class AdminActivity : ComponentActivity() {
         } catch (_: Throwable) { "unknown" }
     }
 
-    // Can this phone use Wi-Fi and the hotspot at the same time: yes, no or unknown.
-    private fun wifiSharingSupport(): String {
-        return try {
-            val wifi = getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return "unknown"
-            val names = listOf("isStaApConcurrencySupported", "isStaBridgedApConcurrencySupported")
-            var known = false
-            var supported = false
-            for (name in names) {
-                try {
-                    val r = wifi.javaClass.getMethod(name).invoke(wifi) as? Boolean
-                    if (r != null) { known = true; if (r) supported = true }
-                } catch (_: Throwable) { }
-            }
-            when { !known -> "unknown"; supported -> "yes"; else -> "no" }
-        } catch (_: Throwable) { "unknown" }
-    }
-
-    // Best address for clients on this phone's hotspot: the hotspot interface first, then Wi-Fi.
+    // Best address for clients on this phone's hotspot: the gate listener, then Wi-Fi.
     fun portalIpAddress(): String {
-        val candidates = mutableListOf<Triple<Int, Int, String>>()
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                val nif = interfaces.nextElement()
-                if (!nif.isUp || nif.isLoopback) continue
-                val name = nif.name.lowercase()
-                if (name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy") ||
-                    name.startsWith("p2p") || name.startsWith("sit") || name.startsWith("v4-") ||
-                    name.contains("rmnet") || name.contains("ccmni") || name.contains("clat")) continue
-                val ifScore = when {
-                    name.contains("softap") || name.startsWith("ap") || name.contains("_ap") -> 0
-                    name.contains("swlan") -> 1
-                    name.contains("wlan") && !name.endsWith("0") -> 2
-                    name.contains("wlan") -> 3
-                    name.contains("bridge") -> 4
-                    else -> 5
-                }
-                val addresses = nif.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val addr = addresses.nextElement()
-                    if (addr is Inet4Address && addr.isSiteLocalAddress && !addr.isLoopbackAddress) {
-                        val ip = addr.hostAddress ?: continue
-                        candidates.add(Triple(ifScore, if (ip.endsWith(".1")) 0 else 1, ip))
-                    }
-                }
-            }
-        } catch (_: Exception) { }
-        if (candidates.isNotEmpty()) {
-            candidates.sortWith(compareBy({ it.first }, { it.second }))
-            return candidates.first().third
-        }
-        return wifiIpAddress()
+        val gateHost = try { (application as SynthNetGoApp).server.gate.host() } catch (_: Throwable) { "" }
+        return gateHost.ifEmpty { wifiIpAddress() }
     }
 
     fun isWifiEnabled(): Boolean {
@@ -632,14 +330,11 @@ class AdminActivity : ComponentActivity() {
         } catch (_: Throwable) { Triple("", "", -1) }
     }
 
-    fun phoneHotspotName(): String = readSoftAp().first
-
-    fun phoneHotspotPassword(): String = readSoftAp().second
-
-    // One JSON snapshot for the dashboard: on/off, security, internet source and Wi-Fi sharing.
+    // One JSON snapshot for the dashboard: on/off, security, internet source and paid hotspot state.
     fun phoneHotspotInfo(): String {
         val (ssid, pass, sec) = readSoftAp()
         val on = readHotspotOn()
+        val wifiOn = isWifiEnabled()
         val info = JSONObject()
         info.put("on", if (on == -1) JSONObject.NULL else on == 1)
         info.put("known", on != -1)
@@ -647,12 +342,30 @@ class AdminActivity : ComponentActivity() {
         info.put("password", pass)
         info.put("security", sec)
         info.put("source", internetSource())
-        info.put("wifiOn", isWifiEnabled())
-        info.put("wifiSharing", wifiSharingSupport())
-        info.put("canStart", Build.VERSION.SDK_INT in Build.VERSION_CODES.R until 36)
-        info.put("writeSettings", canWriteSettings())
-        info.put("permissions", hasHotspotPermissions())
-        info.put("sdk", Build.VERSION.SDK_INT)
+        info.put("wifiOn", wifiOn)
+        // Paid hotspot state. When the app's own hotspot is on, it owns the name, password and gate.
+        try {
+            val srv = (application as SynthNetGoApp).server
+            val hs = srv.hotspot.status()
+            val gs = srv.gate.status()
+            fun hsText(key: String): String = (hs[key] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: ""
+            val paidOn = hsText("active") == "true"
+            val paid = JSONObject()
+            paid.put("active", paidOn)
+            paid.put("gateOn", paidOn && gs.running)
+            paid.put("ssid", hsText("ssid"))
+            paid.put("password", hsText("password"))
+            paid.put("host", if (gs.running) gs.host else "")
+            paid.put("port", com.synthnetgo.server.GateProxy.PORT)
+            info.put("paid", paid)
+            if (paidOn) {
+                info.put("on", true)
+                info.put("known", true)
+                info.put("ssid", hsText("ssid"))
+                info.put("password", hsText("password"))
+                info.put("security", 1)
+            }
+        } catch (_: Throwable) { }
         return info.toString()
     }
 
@@ -897,16 +610,6 @@ class AdminActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun startPhoneHotspot() {
-            activity.runOnUiThread { activity.startPhoneHotspot() }
-        }
-
-        @JavascriptInterface
-        fun stopPhoneHotspot() {
-            activity.runOnUiThread { activity.stopPhoneHotspot() }
-        }
-
-        @JavascriptInterface
         fun hotspotInfo(): String = activity.phoneHotspotInfo()
 
         @JavascriptInterface
@@ -941,14 +644,7 @@ class AdminActivity : ComponentActivity() {
         fun wifiIpAddress(): String = activity.wifiIpAddress()
 
         @JavascriptInterface
-        fun hotspotSsid(): String = activity.phoneHotspotName()
-
-        @JavascriptInterface
-        fun hotspotPassword(): String = activity.phoneHotspotPassword()
-
-        @JavascriptInterface
         fun portalIpAddress(): String = activity.portalIpAddress()
-
 
         @JavascriptInterface
         fun hasHotspotPermission(): Boolean = activity.hasHotspotPermissions()

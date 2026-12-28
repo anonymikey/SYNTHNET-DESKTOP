@@ -129,20 +129,20 @@
         <button id="updateOpenBtn" class="btn btn-ghost hidden" type="button">Open download page</button>
       </div>
     </section>
-    <!-- Share internet: phone hotspot + portal VPN + portal link -->
+    <!-- Share internet: paid hotspot + payment gate + portal link -->
     <section id="hotspotSection" class="share-card rounded-2xl bg-slate-900 border border-emerald-400/25 p-5 space-y-4" aria-labelledby="shareTitle">
       <div class="share-head">
         <div>
           <p class="section-kicker">CORE · SHARE &amp; EARN</p>
           <h2 id="shareTitle" class="font-semibold">Share internet</h2>
-          <p class="text-xs text-slate-400">Three steps to sell internet on this phone.</p>
+          <p class="text-xs text-slate-400">Three steps to sell internet on this phone. The payment gate turns on with the hotspot.</p>
         </div>
         <span id="hStatePill" class="status-pill is-checking">CHECKING</span>
       </div>
       <div id="phoneHotspotPanel" class="hotspot-panel" aria-live="polite">
         <div class="hotspot-panel-head">
           <span class="hotspot-dot" aria-hidden="true"></span>
-          <span id="phoneHotspotState" class="hotspot-state">Checking phone hotspot…</span>
+          <span id="phoneHotspotState" class="hotspot-state">Checking paid hotspot…</span>
         </div>
         <div id="phoneHotspotFacts" class="hotspot-facts"></div>
         <ul id="phoneHotspotAdvice" class="hotspot-advice"></ul>
@@ -151,24 +151,25 @@
         <li>
           <span class="step-num">1</span>
           <div class="step-body">
-            <p class="step-title">Turn on phone hotspot</p>
-            <p class="step-hint">The app turns the hotspot on when it opens if your phone allows it. If the phone blocks this, tap Start hotspot or turn it on in hotspot settings.</p>
+            <p class="step-title">Start the paid hotspot</p>
+            <p class="step-hint">The app starts a SynthNetGo Wi-Fi hotspot and turns the payment gate ON. The phone needs Wi-Fi on and mobile data on. Do not use the phone's normal hotspot: it shares internet without the gate.</p>
             <div class="grid grid-cols-2 gap-2 keep-cols">
-              <button id="startHotspotBtn" data-native-only class="btn btn-emerald" type="button">Start hotspot</button>
-              <button id="stopHotspotBtn" data-native-only class="btn btn-danger" type="button">Stop hotspot</button>
-              <button id="hotspotSettingsBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Hotspot settings</button>
+              <button id="startHotspotBtn" data-native-only class="btn btn-emerald" type="button">Start paid hotspot</button>
+              <button id="stopHotspotBtn" data-native-only class="btn btn-danger" type="button">Stop paid hotspot</button>
+              <button id="hotspotSettingsBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Phone hotspot settings</button>
               <button id="internetSettingsBtn" data-native-only class="btn btn-ghost btn-sm" type="button">Internet settings</button>
             </div>
+            <p class="step-hint">Use Phone hotspot settings only to turn off a hotspot you started there. Tap Internet settings to check that mobile data is on.</p>
           </div>
         </li>
         <li>
           <span class="step-num">2</span>
           <div class="step-body">
-            <p class="step-title">Start portal VPN</p>
-            <p class="step-hint">New clients are sent to your payment page.</p>
-            <div class="grid grid-cols-2 gap-2">
-              <button id="vpnStartBtn" data-native-only class="btn btn-cyan" type="button">Start portal VPN</button>
-              <button id="vpnStopBtn" data-native-only class="btn btn-danger" type="button">Stop VPN</button>
+            <p class="step-title">Payment gate and client proxy</p>
+            <p class="step-hint">Unpaid clients have no internet. They reach only the portal. After a client pays, they set the Wi-Fi proxy on their device to the address below. Apps that ignore the Wi-Fi proxy will not get internet.</p>
+            <div class="portal-link-row">
+              <code id="gateProxyAddress" class="portal-link">Start the paid hotspot first.</code>
+              <button id="copyProxyBtn" class="btn btn-ghost" type="button">Copy</button>
             </div>
           </div>
         </li>
@@ -176,7 +177,7 @@
           <span class="step-num">3</span>
           <div class="step-body">
             <p class="step-title">Share the portal link</p>
-            <p class="step-hint">Clients open this link or scan the QR code in Client poster to buy a package. Android phones do not send hotspot clients to a sign-in page, so share the link or the poster.</p>
+            <p class="step-hint">Clients join the Wi-Fi, open this link or scan the QR code in Client poster, then pay with M-Pesa. Phones do not open the portal by themselves, so share the link or the poster.</p>
             <div class="portal-link-row">
               <code id="clientPortalLink" class="portal-link">Getting phone address…</code>
               <button id="copyPortalLinkBtn" class="btn btn-ghost" type="button">Copy</button>
@@ -188,21 +189,14 @@
       <button id="permissionBtn" data-native-only class="btn btn-amber hidden" type="button">Allow hotspot permission</button>
       <p id="deviceMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
       <details class="advanced-box">
-        <summary>Test on this phone (local-only hotspot, no internet)</summary>
+        <summary>Advanced: phone status and test tools</summary>
         <div class="space-y-3 pt-3">
-          <p class="text-xs text-slate-400">This shares Wi-Fi without internet. It works only while the SynthNetGo app is on screen. It stops the portal VPN first because many phones block hotspot while a VPN is on. Android needs Wi-Fi switched on.</p>
-          <p class="text-sm text-slate-300">State: <span id="hState" class="font-semibold">…</span> · Name: <span id="hSsid" class="font-mono"></span> · Devices: <span id="hClients">–</span></p>
+          <p class="text-xs text-slate-400">The portal VPN sends only this phone's browser to the portal so you can test the sign-in page. It does not cover hotspot clients. Turn it off when you share internet.</p>
           <div class="grid grid-cols-2 gap-2">
-            <input id="hSsidIn" placeholder="Hotspot name" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-            <input id="hPassIn" placeholder="Password (8+)" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          </div>
-          <div class="grid grid-cols-3 gap-2 text-sm font-semibold keep-cols">
-            <button data-hs="apply" class="btn btn-cyan btn-sm" type="button">Apply &amp; restart</button>
-            <button data-hs="start" class="btn btn-emerald btn-sm" type="button">Start</button>
-            <button data-hs="stop" class="btn btn-danger btn-sm" type="button">Stop</button>
+            <button id="vpnStartBtn" data-native-only class="btn btn-cyan" type="button">Start portal VPN (this phone only)</button>
+            <button id="vpnStopBtn" data-native-only class="btn btn-danger" type="button">Stop VPN</button>
           </div>
           <button id="wifiSettingsBtn" data-native-only class="btn btn-ghost" type="button">Open Wi-Fi settings</button>
-          <p id="hMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
         </div>
       </details>
     </section>
@@ -211,7 +205,7 @@
         <div>
           <p class="section-kicker">POSTER · SCAN &amp; BUY</p>
           <h2 id="posterTitle" class="font-semibold">Client poster</h2>
-          <p class="text-xs text-slate-400">Clients scan the QR code, open the portal, and buy a package.</p>
+          <p class="text-xs text-slate-400">Clients scan the QR code, open the portal, pay, then set the Wi-Fi proxy.</p>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
@@ -239,9 +233,12 @@
           <li>Password: <strong id="posterPassOut">no password</strong></li>
           <li>Scan the QR code or open the link below.</li>
           <li>Choose a package and pay with M-Pesa.</li>
+          <li>After you pay, set Wi-Fi proxy to <strong id="posterProxyOut">the address below</strong>.</li>
         </ol>
         <p class="poster-link-label">Portal link</p>
-        <code id="posterLinkText" class="poster-link">Turn on the phone hotspot first.</code>
+        <code id="posterLinkText" class="poster-link">Start the paid hotspot first.</code>
+        <p class="poster-link-label">Proxy after payment (host and port)</p>
+        <code id="posterProxyText" class="poster-link">Start the paid hotspot first.</code>
       </div>
       <p id="posterMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
     </section>
