@@ -120,11 +120,40 @@
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statHot" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Hotspot</p></div>
       <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4"><p id="statGate" class="text-2xl font-extrabold">…</p><p class="text-xs text-slate-400">Internet gate</p></div>
     </div>
-    <!-- Share internet: paid hotspot + payment gate + portal link -->
+    <!-- Setup guide chooser: Option A is the main option -->
+    <section id="setupOptionsSection" class="rounded-2xl bg-slate-900 border border-emerald-400/25 p-5 space-y-4" aria-labelledby="setupOptionsTitle">
+      <div>
+        <p class="section-kicker">SETUP GUIDE · CHOOSE ONE OPTION</p>
+        <h2 id="setupOptionsTitle" class="font-semibold">Choose how you share internet</h2>
+        <p class="text-xs text-slate-400">Start with Option A. It works on every phone and needs no extra hardware. The other options add a sign-in page that opens by itself.</p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <a href="#hotspotSection" class="block rounded-xl border border-emerald-400/50 bg-emerald-500/5 p-4 space-y-1 hover:border-emerald-300/80">
+          <p class="text-[10px] font-extrabold tracking-widest text-emerald-300">MAIN OPTION</p>
+          <p class="text-sm font-semibold text-slate-100">Option A — Phone hotspot + link or QR</p>
+          <p class="text-xs text-slate-400">Free. Works on every phone. All app features work: payment gate, auto revoke and client list. You turn on internet in the app after a client pays.</p>
+          <p class="text-xs text-cyan-300">Start here →</p>
+        </a>
+        <a href="#rootSetupSection" class="block rounded-xl border border-amber-400/40 bg-slate-950/60 p-4 space-y-1 hover:border-amber-300/70">
+          <p class="text-[10px] font-extrabold tracking-widest text-amber-300">OPTION E · UPGRADE</p>
+          <p class="text-sm font-semibold text-slate-100">Root phone — auto sign-in</p>
+          <p class="text-xs text-slate-400">Clients see the sign-in page by themselves when they join. Free, but needs root. Not for every phone.</p>
+          <p class="text-xs text-cyan-300">Open root steps →</p>
+        </a>
+        <a href="#noRootSection" class="block rounded-xl border border-cyan-400/40 bg-slate-950/60 p-4 space-y-1 hover:border-cyan-300/70">
+          <p class="text-[10px] font-extrabold tracking-widest text-cyan-300">OPTIONS B &amp; C · NO ROOT</p>
+          <p class="text-sm font-semibold text-slate-100">Travel router or PC / Raspberry Pi</p>
+          <p class="text-xs text-slate-400">A router or small computer makes the Wi-Fi and the sign-in page. Needs extra hardware. You allow each client there after payment.</p>
+          <p class="text-xs text-cyan-300">Open router / Pi steps →</p>
+        </a>
+      </div>
+    </section>
+
+    <!-- Share internet: Option A (main) — paid hotspot + payment gate + portal link -->
     <section id="hotspotSection" class="share-card rounded-2xl bg-slate-900 border border-emerald-400/25 p-5 space-y-4" aria-labelledby="shareTitle">
       <div class="share-head">
         <div>
-          <p class="section-kicker">CORE · SHARE &amp; EARN</p>
+          <p class="section-kicker">OPTION A · MAIN · SHARE &amp; EARN</p>
           <h2 id="shareTitle" class="font-semibold">Share internet</h2>
           <p class="text-xs text-slate-400">Three steps to sell internet on this phone. The payment gate turns on with the hotspot.</p>
         </div>
@@ -184,9 +213,9 @@
     <section id="rootSetupSection" class="rounded-2xl bg-slate-900 border border-amber-400/30 p-5 space-y-4" aria-labelledby="rootSetupTitle">
       <div class="share-head">
         <div>
-          <p class="section-kicker">ROOT · AUTO SIGN-IN</p>
+          <p class="section-kicker">OPTION E · ROOT · AUTO SIGN-IN</p>
           <h2 id="rootSetupTitle" class="font-semibold">Turn on auto sign-in for clients</h2>
-          <p class="text-xs text-slate-400">With root, clients see the sign-in page by themselves when they join the paid hotspot. Without root, use the Client poster and share the link or QR code.</p>
+          <p class="text-xs text-slate-400">With root, clients see the sign-in page by themselves when they join the paid hotspot. Without root, use Option A (main): the Client poster and the link or QR code. Or use Options B and C below (<a class="text-cyan-300 underline" href="#noRootSection">a router or a small computer</a>).</p>
         </div>
       </div>
       <div class="root-steps space-y-3">
@@ -213,11 +242,11 @@
           </ol>
           <div class="flex flex-wrap gap-3 items-center">
             <a class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 hover:border-cyan-400/40" href="https://topjohnwu.github.io/Magisk/install.html" target="_blank" rel="noopener noreferrer">
-              <img src="magisk-logo.png" alt="Magisk" width="32" height="32" class="rounded-md" />
+              <img src="/admin/magisk-logo.png" alt="Magisk" width="32" height="32" class="rounded-md" />
               <span class="text-xs text-slate-200 font-semibold">Magisk</span>
             </a>
             <a class="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 hover:border-cyan-400/40" href="https://kernelsu.org/guide/installation.html" target="_blank" rel="noopener noreferrer">
-              <img src="kernelsu-logo.png" alt="KernelSU" width="32" height="32" class="rounded-md" />
+              <img src="/admin/kernelsu-logo.png" alt="KernelSU" width="32" height="32" class="rounded-md" />
               <span class="text-xs text-slate-200 font-semibold">KernelSU</span>
             </a>
           </div>
@@ -233,6 +262,183 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- No-root options B and C: travel router or PC / Raspberry Pi -->
+    <section id="noRootSection" class="rounded-2xl bg-slate-900 border border-cyan-400/30 p-5 space-y-4" aria-labelledby="noRootTitle">
+      <div class="share-head">
+        <div>
+          <p class="section-kicker">OPTIONS B &amp; C · NO ROOT</p>
+          <h2 id="noRootTitle" class="font-semibold">Use a router or a small computer for the Wi-Fi</h2>
+          <p class="text-xs text-slate-400">These options give clients a sign-in page that opens by itself, with no root on the phone. SynthNetGo stays on the phone.</p>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-cyan-400/30 bg-slate-950/60 p-4 space-y-3">
+        <p class="text-sm font-semibold text-slate-200">Read this first: how Option B and Option C work with SynthNetGo</p>
+        <ul class="text-xs text-slate-400 space-y-1 list-disc pl-5">
+          <li>SynthNetGo stays on the phone. The phone keeps your packages, portal page, M-Pesa payments, vouchers, SMS and reports.</li>
+          <li>The router or the small computer makes the Wi-Fi and controls who gets internet. It shows the sign-in page when a client joins.</li>
+          <li>Clients open the SynthNetGo sign-in page at this phone link:</li>
+        </ul>
+        <div class="portal-link-row">
+          <code id="altPortalLink" class="portal-link">Getting phone address…</code>
+          <button id="altPortalCopyBtn" class="btn btn-ghost btn-sm" type="button">Copy</button>
+        </div>
+        <p id="altPortalHint" class="step-hint">Connect the phone to the router or computer network first. This link then shows the phone address on that network. Do not start the phone's paid hotspot at the same time.</p>
+        <p class="text-xs text-amber-300">The router or computer is the gate: it blocks unpaid clients and lets paid clients use the internet. The app's own payment gate, auto revoke and client list work only when clients join the phone's paid hotspot. With Option B or C, open internet for a client in the router or computer after the client pays.</p>
+      </div>
+
+      <!-- Option B: OpenWrt / GL.iNet travel router -->
+      <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <p class="text-sm font-semibold text-slate-200">Option B — OpenWrt or GL.iNet travel router</p>
+            <p class="text-xs text-slate-400">A small router makes the Wi-Fi and shows the sign-in page. No root on the phone.</p>
+          </div>
+          <img src="/admin/openwrt-logo.png" alt="OpenWrt logo" width="120" height="32" class="h-8 w-auto rounded-md bg-white/95 px-1.5 py-1" loading="lazy">
+        </div>
+        <figure class="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+          <svg viewBox="0 0 320 300" class="w-full h-auto" role="img" aria-label="Option B diagram. Clients join the travel router Wi-Fi. The router sends unpaid clients to the SynthNetGo sign-in page on the phone and gives paid clients internet. The phone uses the same internet for M-Pesa payments and SMS.">
+            <defs>
+              <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+            </defs>
+            <rect x="92" y="8" width="136" height="52" rx="10" fill="#0f172a" stroke="#334155"/>
+            <text x="160" y="31" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="700">Clients</text>
+            <text x="160" y="48" text-anchor="middle" fill="#94a3b8" font-size="11.5">phones · laptops</text>
+            <line x1="160" y1="60" x2="160" y2="84" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrB)"/>
+            <text x="168" y="77" fill="#94a3b8" font-size="11.5">Wi-Fi</text>
+            <rect x="30" y="88" width="260" height="74" rx="10" fill="#0f172a" stroke="#fbbf24"/>
+            <text x="160" y="112" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="700">Travel router</text>
+            <text x="160" y="130" text-anchor="middle" fill="#cbd5e1" font-size="11.5">OpenWrt / GL.iNet</text>
+            <text x="160" y="147" text-anchor="middle" fill="#94a3b8" font-size="11.5">Wi-Fi · gate · sign-in page</text>
+            <rect x="10" y="222" width="180" height="72" rx="10" fill="#0f172a" stroke="#22d3ee"/>
+            <text x="100" y="246" text-anchor="middle" fill="#a5f3fc" font-size="13.5" font-weight="700">Phone · SynthNetGo</text>
+            <text x="100" y="264" text-anchor="middle" fill="#cbd5e1" font-size="11">sign-in page · packages</text>
+            <text x="100" y="282" text-anchor="middle" fill="#94a3b8" font-size="11">M-Pesa · vouchers · SMS</text>
+            <line x1="100" y1="162" x2="100" y2="218" stroke="#22d3ee" stroke-width="1.6" marker-end="url(#arrB)" marker-start="url(#arrB)"/>
+            <text x="108" y="194" fill="#a5f3fc" font-size="11">LAN / Wi-Fi link</text>
+            <rect x="204" y="218" width="106" height="76" rx="10" fill="#0f172a" stroke="#34d399"/>
+            <text x="257" y="246" text-anchor="middle" fill="#a7f3d0" font-size="13.5" font-weight="700">Internet</text>
+            <text x="257" y="264" text-anchor="middle" fill="#94a3b8" font-size="11">router</text>
+            <text x="257" y="280" text-anchor="middle" fill="#94a3b8" font-size="11">internet</text>
+            <line x1="257" y1="162" x2="257" y2="214" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrB)"/>
+            <text x="249" y="192" text-anchor="end" fill="#94a3b8" font-size="11">paid clients</text>
+          </svg>
+          <figcaption class="mt-2 text-[11px] text-slate-500">Clients join the router. The router is the gate. The phone runs SynthNetGo and holds the sign-in page and payments.</figcaption>
+        </figure>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1">
+            <p class="text-xs font-semibold text-slate-300">What you need</p>
+            <ul class="text-xs text-slate-400 space-y-1 list-disc pl-5">
+              <li>A travel router that runs OpenWrt (for example GL.iNet).</li>
+              <li>Internet for the router: its own SIM or USB modem, fibre, or a phone that shares internet with it. This is the internet paid clients use.</li>
+              <li>The SynthNetGo phone on the router network. The phone needs internet for M-Pesa and SMS.</li>
+            </ul>
+          </div>
+          <div class="space-y-1">
+            <p class="text-xs font-semibold text-slate-300">Steps</p>
+            <ol class="text-xs text-slate-400 space-y-1 list-decimal pl-5">
+              <li>Connect internet to the router (its WAN port or its Wi-Fi uplink).</li>
+              <li>Give the router Wi-Fi a name and a password for your clients.</li>
+              <li>Connect the phone to the router Wi-Fi. Open SynthNetGo. Copy the phone link above (for example <code>http://192.168.8.2:8080/login</code>).</li>
+              <li>Turn on the router captive portal or client access control. Set its portal link to the phone link above.</li>
+              <li>Test it: join the router Wi-Fi with a phone. The sign-in page should open. The client pays with M-Pesa in SynthNetGo. Then allow the client in the router.</li>
+            </ol>
+          </div>
+        </div>
+        <ul class="text-xs text-amber-300 space-y-1 list-disc pl-5">
+          <li>The router does not read your SynthNetGo sessions. Letting a client use the internet after payment is a router step. If the router has its own voucher portal, that portal is separate from SynthNetGo.</li>
+          <li>Clients on the router Wi-Fi do not show in "Connected clients" on the phone. Use the router client list for them.</li>
+          <li>Some travel routers hide the captive portal or need extra packages. Check the docs for your model.</li>
+        </ul>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-ghost btn-sm" href="https://openwrt.org/docs/guide-user/network/wifi/guestwifi/guest-wlan" target="_blank" rel="noopener noreferrer">OpenWrt guest Wi-Fi guide</a>
+          <a class="btn btn-ghost btn-sm" href="https://openwrt.org/docs/guide-user/services/captive-portal/opennds" target="_blank" rel="noopener noreferrer">OpenNDS captive portal guide</a>
+          <a class="btn btn-ghost btn-sm" href="https://docs.gl-inet.com/" target="_blank" rel="noopener noreferrer">GL.iNet docs</a>
+        </div>
+      </div>
+
+      <!-- Option C: PC / Raspberry Pi hotspot -->
+      <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+        <div>
+          <p class="text-sm font-semibold text-slate-200">Option C — PC or Raspberry Pi hotspot</p>
+          <p class="text-xs text-slate-400">A small computer makes the Wi-Fi and runs the gate. Clients get the sign-in page. No root on the phone.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <figure class="overflow-hidden rounded-lg border border-slate-800 bg-white">
+            <img src="/admin/raspberry-pi-5.jpg" alt="Real Raspberry Pi 5 board" width="640" height="473" class="h-32 w-full object-contain bg-white sm:h-40" loading="lazy">
+            <figcaption class="bg-slate-950 px-2 py-1.5 text-[11px] text-slate-400">Raspberry Pi 5 · faster, more RAM</figcaption>
+          </figure>
+          <figure class="overflow-hidden rounded-lg border border-slate-800 bg-white">
+            <img src="/admin/raspberry-pi-4.jpg" alt="Real Raspberry Pi 4 Model B board" width="640" height="377" class="h-32 w-full object-contain bg-white sm:h-40" loading="lazy">
+            <figcaption class="bg-slate-950 px-2 py-1.5 text-[11px] text-slate-400">Raspberry Pi 4 Model B · lower cost</figcaption>
+          </figure>
+        </div>
+        <figure class="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+          <svg viewBox="0 0 320 300" class="w-full h-auto" role="img" aria-label="Option C diagram. Clients join the Raspberry Pi or PC Wi-Fi. The small computer sends unpaid clients to the SynthNetGo sign-in page on the phone and gives paid clients internet. The phone uses the same internet for M-Pesa payments and SMS.">
+            <defs>
+              <marker id="arrC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker>
+            </defs>
+            <rect x="92" y="8" width="136" height="52" rx="10" fill="#0f172a" stroke="#334155"/>
+            <text x="160" y="31" text-anchor="middle" fill="#e2e8f0" font-size="14" font-weight="700">Clients</text>
+            <text x="160" y="48" text-anchor="middle" fill="#94a3b8" font-size="11.5">phones · laptops</text>
+            <line x1="160" y1="60" x2="160" y2="84" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrC)"/>
+            <text x="168" y="77" fill="#94a3b8" font-size="11.5">Wi-Fi</text>
+            <rect x="30" y="88" width="260" height="74" rx="10" fill="#0f172a" stroke="#fbbf24"/>
+            <text x="160" y="112" text-anchor="middle" fill="#fde68a" font-size="14" font-weight="700">Raspberry Pi / PC</text>
+            <text x="160" y="130" text-anchor="middle" fill="#cbd5e1" font-size="11.5">Wi-Fi hotspot + gate</text>
+            <text x="160" y="147" text-anchor="middle" fill="#94a3b8" font-size="11.5">sign-in page redirect</text>
+            <rect x="10" y="222" width="180" height="72" rx="10" fill="#0f172a" stroke="#22d3ee"/>
+            <text x="100" y="246" text-anchor="middle" fill="#a5f3fc" font-size="13.5" font-weight="700">Phone · SynthNetGo</text>
+            <text x="100" y="264" text-anchor="middle" fill="#cbd5e1" font-size="11">sign-in page · packages</text>
+            <text x="100" y="282" text-anchor="middle" fill="#94a3b8" font-size="11">M-Pesa · vouchers · SMS</text>
+            <line x1="100" y1="162" x2="100" y2="218" stroke="#22d3ee" stroke-width="1.6" marker-end="url(#arrC)" marker-start="url(#arrC)"/>
+            <text x="108" y="194" fill="#a5f3fc" font-size="11">LAN / Wi-Fi link</text>
+            <rect x="204" y="218" width="106" height="76" rx="10" fill="#0f172a" stroke="#34d399"/>
+            <text x="257" y="246" text-anchor="middle" fill="#a7f3d0" font-size="13.5" font-weight="700">Internet</text>
+            <text x="257" y="264" text-anchor="middle" fill="#94a3b8" font-size="11">Ethernet or</text>
+            <text x="257" y="280" text-anchor="middle" fill="#94a3b8" font-size="11">USB modem</text>
+            <line x1="257" y1="162" x2="257" y2="214" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arrC)"/>
+            <text x="249" y="192" text-anchor="end" fill="#94a3b8" font-size="11">paid clients</text>
+          </svg>
+          <figcaption class="mt-2 text-[11px] text-slate-500">Clients join the Raspberry Pi or PC. That device is the gate. The phone runs SynthNetGo and holds the sign-in page and payments.</figcaption>
+        </figure>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="space-y-1">
+            <p class="text-xs font-semibold text-slate-300">What you need (Raspberry Pi)</p>
+            <ul class="text-xs text-slate-400 space-y-1 list-disc pl-5">
+              <li>A Raspberry Pi 4 or Raspberry Pi 5, a microSD card (16 GB or more) and a power supply.</li>
+              <li>Raspberry Pi OS. The Pi 4 and Pi 5 have built-in Wi-Fi. You can also use a USB Wi-Fi adapter.</li>
+              <li>Internet for the Pi: Ethernet cable, a USB modem, or USB tethering from a phone.</li>
+              <li>Hotspot and gate software on the Pi: for example <code>hostapd</code>, <code>dnsmasq</code> and OpenNDS.</li>
+              <li>The SynthNetGo phone on the Pi network. The phone needs internet for M-Pesa and SMS.</li>
+            </ul>
+            <p class="text-xs text-slate-400">On a Windows laptop, you can also use the SYNTHNET Desktop app to make the hotspot and the gate.</p>
+          </div>
+          <div class="space-y-1">
+            <p class="text-xs font-semibold text-slate-300">Steps</p>
+            <ol class="text-xs text-slate-400 space-y-1 list-decimal pl-5">
+              <li>Install Raspberry Pi OS on the microSD card. Start the Pi and connect it to the internet.</li>
+              <li>Make the Wi-Fi hotspot on the Pi. Set the Wi-Fi name and password for your clients.</li>
+              <li>Turn on the captive portal or client access control on the Pi (for example OpenNDS). Set its portal link to the phone link above.</li>
+              <li>Connect the phone to the Pi network (Wi-Fi or LAN cable). Open SynthNetGo. Copy the phone link above.</li>
+              <li>Test it: join the Pi Wi-Fi with a phone. The sign-in page should open. The client pays with M-Pesa in SynthNetGo. Then allow the client on the Pi.</li>
+            </ol>
+          </div>
+        </div>
+        <ul class="text-xs text-amber-300 space-y-1 list-disc pl-5">
+          <li>The Pi or PC does not read your SynthNetGo sessions. Letting a client use the internet after payment is a step on the Pi or PC. If the Pi runs its own voucher portal, that portal is separate from SynthNetGo.</li>
+          <li>Clients on the Pi or PC Wi-Fi do not show in "Connected clients" on the phone. Use the Pi or PC client list for them.</li>
+          <li>This option needs more setup time than Option A. Follow the Pi and OpenNDS guides.</li>
+        </ul>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-ghost btn-sm" href="https://www.raspberrypi.com/documentation/computers/getting-started.html" target="_blank" rel="noopener noreferrer">Raspberry Pi setup guide</a>
+          <a class="btn btn-ghost btn-sm" href="https://www.raspberrypi.com/documentation/computers/configuration.html#setting-up-a-routed-wireless-access-point" target="_blank" rel="noopener noreferrer">Raspberry Pi access point guide</a>
+          <a class="btn btn-ghost btn-sm" href="https://openwrt.org/docs/guide-user/services/captive-portal/opennds" target="_blank" rel="noopener noreferrer">OpenNDS captive portal guide</a>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-500">Photos: Raspberry Pi 5 (CC BY 4.0) and Raspberry Pi 4 Model B (CC BY-SA 4.0), and the OpenWrt logo (CC BY-SA 4.0), from Wikimedia Commons.</p>
     </section>
 
     <section id="posterSection" class="poster-section rounded-2xl bg-slate-900 border border-cyan-400/25 p-5 space-y-4" aria-labelledby="posterTitle">

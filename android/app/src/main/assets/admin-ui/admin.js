@@ -440,6 +440,7 @@
     if (!btn || !menu || !overlay || !nav) return;
     const items = [
       { group: 'Main' },
+      { href: '#setupOptionsSection', label: 'Setup options', icon: '🧭' },
       { href: '#hotspotSection', label: 'Share internet', icon: '📶' },
       { href: '#posterSection', label: 'Client poster', icon: '🧾' },
       { href: '#biz', label: 'Earnings', icon: '💰' },
@@ -462,7 +463,8 @@
       { href: '#secSection', label: 'Security', icon: '🔒' },
       { group: 'System' },
       { href: '#updateSection', label: 'App update', icon: '⬆️' },
-      { href: '#rootSetupSection', label: 'Root auto sign-in', icon: '🔐' }
+      { href: '#rootSetupSection', label: 'Root auto sign-in', icon: '🔐' },
+      { href: '#noRootSection', label: 'Router / Pi hotspot', icon: '🛠️' }
     ];
     nav.replaceChildren();
     items.forEach((it) => {
@@ -635,6 +637,8 @@
       const url = portalUrl();
       const linkEl = $('clientPortalLink');
       if (linkEl) linkEl.textContent = url || 'Start the paid hotspot to get the link.';
+      const altLinkEl = $('altPortalLink');
+      if (altLinkEl) altLinkEl.textContent = url || 'Connect the phone to the router or computer network first.';
       const wifi = !!native && !!native.isWifiEnabled();
       const perm = !!native && !!native.hasHotspotPermission();
       const info = readHotspotInfo();
@@ -698,6 +702,13 @@
     const startBtn = $('startHotspotBtn');
     const setStartBusy = (busy) => { if (startBtn) startBtn.disabled = busy; };
     window.__synthRefresh = () => { refreshDeviceStatus(); };
+    const altCopyBtn = $('altPortalCopyBtn');
+    if (altCopyBtn) altCopyBtn.onclick = async () => {
+      const url = portalUrl();
+      if (!url) { toast('Connect the phone to the router or computer network first.'); return; }
+      const ok = await copyText(url);
+      toast(ok ? 'Sign-in link copied' : 'Copy failed. Select the link and copy it.');
+    };
     const copyProxyBtn = $('copyProxyBtn');
     if (copyProxyBtn) copyProxyBtn.onclick = async () => {
       if (!proxyHost()) { toast('Start the paid hotspot first.'); return; }
