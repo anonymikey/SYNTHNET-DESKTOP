@@ -929,8 +929,8 @@
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <input id="brandName" placeholder="Hotspot name" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <input id="brandTagline" placeholder="Tagline" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="brandName" placeholder="Hotspot name" maxlength="60" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="brandTagline" placeholder="Tagline" maxlength="120" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
         </div>
         <button id="brandSaveBtn" class="rounded-xl bg-cyan-400 text-slate-950 font-bold py-2 px-4 text-sm">Save branding</button>
         <p id="brandMsg" class="text-xs min-h-[1rem]"></p>
@@ -939,10 +939,10 @@
       <div class="space-y-2 pt-2 border-t border-slate-800">
         <h3 class="text-sm font-semibold text-slate-300">Manual payment details</h3>
         <div class="grid grid-cols-2 gap-2">
-          <input id="payMethodIn" placeholder="Method (e.g. M-Pesa Till)" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <input id="payTillIn" placeholder="Till / Paybill number" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <input id="payNameIn" placeholder="Account name" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <input id="paySupportIn" placeholder="Support phone number" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="payMethodIn" placeholder="Method (e.g. M-Pesa Till)" maxlength="40" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="payTillIn" placeholder="Till / Paybill number" maxlength="20" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="payNameIn" placeholder="Account name" maxlength="60" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <input id="paySupportIn" placeholder="Support phone number" maxlength="20" class="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
         </div>
         <textarea id="payInstrIn" rows="4" placeholder="One instruction per line" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm"></textarea>
         <button id="paySaveBtn" class="rounded-xl bg-cyan-400 text-slate-950 font-bold py-2 px-4 text-sm">Save payment details</button>

@@ -23,7 +23,11 @@
     $('tapHint').classList.toggle('hidden', !on);
     $('tiers').replaceChildren(...cfg.tiers.map((t) => {
       const card = el(on ? 'button' : 'div', 'w-full text-left rounded-2xl border border-slate-800 bg-slate-900 px-4 py-3 flex items-center justify-between gap-3' + (on ? ' active:scale-[.99] transition' : ''));
-      const left = el('div'); left.append(el('p', 'font-semibold', t.name), el('p', 'text-xs text-slate-400', t.note || ''));
+      const left = el('div', 'min-w-0');
+      const title = el('div', 'flex flex-wrap items-center gap-2');
+      title.append(el('p', 'font-semibold', t.name));
+      if (t.badge) title.append(el('span', 'rounded-full bg-cyan-400/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cyan-300', t.badge));
+      left.append(title, el('p', 'text-xs text-slate-400', t.note || ''));
       const right = el('div', 'text-right shrink-0'); right.append(el('p', 'text-lg font-extrabold', 'KSh ' + t.priceKsh));
       if (on) right.append(el('span', 'inline-block mt-1 rounded-full bg-cyan-400 text-slate-950 text-[11px] font-bold px-2.5 py-0.5', 'Get this package'));
       card.append(left, right);

@@ -692,7 +692,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.29")
+                        put("currentVersion", "0.0.30")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")
@@ -842,8 +842,8 @@ class PortalServer(private val context: Context) {
                                 return@post
                             }
                             val price = t.str("priceKsh")?.toDoubleOrNull() ?: 0.0
-                            if (price <= 0) {
-                                call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Package \"$id\" needs a price above 0.") })
+                            if (!price.isFinite() || price <= 0 || price != Math.floor(price) || price > Int.MAX_VALUE) {
+                                call.respond(HttpStatusCode.BadRequest, buildJsonObject { put("error", "Package \"$id\" needs a whole-number price in KSh above 0.") })
                                 return@post
                             }
                             val mins = t.str("minutes")?.toIntOrNull() ?: 0

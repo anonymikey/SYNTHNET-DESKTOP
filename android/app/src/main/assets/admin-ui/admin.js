@@ -214,20 +214,24 @@
   function fileToDataUrl(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
 
   function tierRow(t) {
-    const row = el('div', 'grid grid-cols-6 gap-1.5 items-center');
-    const idIn = el('input', 'col-span-1 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs font-mono');
-    idIn.value = t.id || ''; idIn.placeholder = 'id';
+    const row = el('div', 'grid grid-cols-12 gap-1.5 items-center');
+    const idIn = el('input', 'col-span-5 sm:col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs font-mono');
+    idIn.value = t.id || ''; idIn.placeholder = 'ID'; idIn.title = 'Package ID'; idIn.maxLength = 32;
     if (t.id) { idIn.readOnly = true; idIn.className += ' opacity-60'; }
-    const nameIn = el('input', 'col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); nameIn.value = t.name || ''; nameIn.placeholder = 'Name';
-    const priceIn = el('input', 'rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); priceIn.type = 'number'; priceIn.value = t.priceKsh ?? ''; priceIn.placeholder = 'KSh';
-    const minsIn = el('input', 'rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); minsIn.type = 'number'; minsIn.value = t.minutes ?? ''; minsIn.placeholder = 'Minutes';
-    const delBtn = el('button', 'rounded-lg bg-rose-600/80 text-xs py-1.5', '✕'); delBtn.onclick = () => row.remove();
+    const nameIn = el('input', 'col-span-7 sm:col-span-4 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); nameIn.value = t.name || ''; nameIn.placeholder = 'Name'; nameIn.title = 'Package name'; nameIn.maxLength = 60;
+    const priceIn = el('input', 'col-span-4 sm:col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); priceIn.type = 'number'; priceIn.min = '1'; priceIn.step = '1'; priceIn.inputMode = 'numeric'; priceIn.value = t.priceKsh ?? ''; priceIn.placeholder = 'KSh'; priceIn.title = 'Price in KSh (whole number)'; priceIn.setAttribute('aria-label', 'Price in KSh');
+    const minsIn = el('input', 'col-span-4 sm:col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); minsIn.type = 'number'; minsIn.min = '1'; minsIn.step = '1'; minsIn.inputMode = 'numeric'; minsIn.value = t.minutes ?? ''; minsIn.placeholder = 'Minutes'; minsIn.title = 'Duration in minutes (whole number)'; minsIn.setAttribute('aria-label', 'Duration in minutes');
+    const delBtn = el('button', 'col-span-4 sm:col-span-2 rounded-lg bg-rose-600/80 text-xs py-1.5', '✕'); delBtn.title = 'Remove package'; delBtn.setAttribute('aria-label', 'Remove package');
     row.append(idIn, nameIn, priceIn, minsIn, delBtn);
-    const row2 = el('div', 'grid grid-cols-6 gap-1.5 items-center -mt-1');
-    const noteIn = el('input', 'col-span-4 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); noteIn.value = t.note || ''; noteIn.placeholder = 'Note (e.g. "Unlimited data")';
-    const badgeIn = el('input', 'col-span-2 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); badgeIn.value = t.badge || ''; badgeIn.placeholder = 'Badge (e.g. "Standard")';
+    const row2 = el('div', 'grid grid-cols-12 gap-1.5 items-center -mt-1');
+    const noteIn = el('input', 'col-span-8 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); noteIn.value = t.note || ''; noteIn.placeholder = 'Note (e.g. Unlimited data)'; noteIn.title = 'Package note'; noteIn.maxLength = 60;
+    const badgeIn = el('input', 'col-span-4 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs'); badgeIn.value = t.badge || ''; badgeIn.placeholder = 'Badge'; badgeIn.title = 'Badge (e.g. Standard)'; badgeIn.maxLength = 20;
     row2.append(noteIn, badgeIn);
-    row._get = () => ({ id: idIn.value.trim(), name: nameIn.value.trim(), priceKsh: +priceIn.value, minutes: +minsIn.value, note: noteIn.value.trim(), badge: badgeIn.value.trim() });
+    row._get = () => {
+      const out = { id: idIn.value.trim(), name: nameIn.value.trim(), priceKsh: +priceIn.value, minutes: +minsIn.value, note: noteIn.value.trim(), badge: badgeIn.value.trim() };
+      if (t.dataCapGB != null) out.dataCapGB = t.dataCapGB;
+      return out;
+    };
     const wrap = el('div', 'space-y-1 pb-2 border-b border-slate-800/60'); wrap.append(row, row2); wrap._get = row._get; wrap._del = delBtn;
     delBtn.onclick = () => wrap.remove();
     return wrap;
