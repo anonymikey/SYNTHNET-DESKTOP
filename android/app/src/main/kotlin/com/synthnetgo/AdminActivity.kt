@@ -29,7 +29,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.synthnetgo.data.NativeNotifications
 import com.synthnetgo.server.PortalServer
 import com.synthnetgo.service.PortalVpnService
 import com.synthnetgo.util.bool
@@ -49,13 +51,21 @@ class AdminActivity : ComponentActivity() {
         }
     }
 
-    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        requestNotificationPermissionIfNeeded()
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) refreshNativeNotifications()
+        sendPhoneNotificationState()
+    }
 
     private var webView: WebView? = null
     private var splashView: View? = null
     private var splashShownAt = 0L
     private var splashHidden = false
     private var adminPageReady = false
+    private var openBellPending = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,7 +94,9 @@ class AdminActivity : ComponentActivity() {
         root.addView(splashView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
 
+        handleLaunchIntent(intent)
         requestHotspotPermissionIfNeeded()
+        if (hasHotspotPermissions()) requestNotificationPermissionIfNeeded()
 
         val app = application as SynthNetGoApp
         val adminUrl = "http://127.0.0.1:${PortalServer.PORT}/admin"
@@ -115,7 +127,20 @@ class AdminActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (adminPageReady) sendHotspotRefresh()
+        refreshNativeNotifications()
+        if (adminPageReady) {
+            sendHotspotRefresh()
+            sendPhoneNotificationState()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+        if (adminPageReady) {
+            webView?.postDelayed({ openBellFromNative() }, 250)
+        }
     }
 
     fun requestVpnStart() {
@@ -222,6 +247,99 @@ class AdminActivity : ComponentActivity() {
         // Do not auto-start the phone's normal hotspot. It shares internet without the gate.
         // The operator starts the paid hotspot from the dashboard so the gate is always on.
         webView?.postDelayed({ sendHotspotRefresh() }, 500)
+        webView?.postDelayed({ sendPhoneNotificationState() }, 600)
+        webView?.postDelayed({ openBellFromNative() }, 900)
+    }
+
+    // ---------- Phone notifications (status bar, heads-up cards, badge count) ----------
+
+    private fun notificationPrefs() = getSharedPreferences("synthnetgo", Context.MODE_PRIVATE)
+
+    private fun refreshNativeNotifications() {
+        try { (application as SynthNetGoApp).server.nativeNotifs.refresh() } catch (_: Exception) { }
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(NativeNotifications.EXTRA_OPEN_NOTIFICATIONS, false) != true) return
+        val eventId = intent.getLongExtra(NativeNotifications.EXTRA_READ_EVENT_ID, -1L)
+        openBellPending = true
+        intent.removeExtra(NativeNotifications.EXTRA_OPEN_NOTIFICATIONS)
+        intent.removeExtra(NativeNotifications.EXTRA_READ_EVENT_ID)
+        if (eventId > 0) {
+            try { (application as SynthNetGoApp).server.nativeNotifs.markEventRead(eventId) } catch (_: Exception) { }
+        }
+    }
+
+    private fun openBellFromNative() {
+        if (!openBellPending || !adminPageReady) return
+        openBellPending = false
+        val js = "window.SynthAdmin && window.SynthAdmin.notifications && window.SynthAdmin.notifications.open && window.SynthAdmin.notifications.open()"
+        try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { }
+    }
+
+    private fun sendPhoneNotificationState() {
+        val js = "window.__synthPhoneNotifChanged && window.__synthPhoneNotifChanged()"
+        try { webView?.evaluateJavascript(js, null) } catch (_: Exception) { }
+    }
+
+    fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
+    fun phoneNotificationState(): String =
+        if (hasNotificationPermission() && !NativeNotifications.channelBlocked(this)) "on" else "off"
+
+    // Called by the dashboard "Send test notification" button.
+    fun sendTestNotification() {
+        if (!hasNotificationPermission() || NativeNotifications.channelBlocked(this)) {
+            requestPhoneNotifications()
+            return
+        }
+        try { (application as SynthNetGoApp).server.nativeNotifs.sendTest() } catch (_: Exception) { }
+    }
+
+    // First dashboard open asks once. Android 13+ needs this runtime permission for status bar alerts.
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (hasNotificationPermission()) return
+        val prefs = notificationPrefs()
+        if (prefs.getBoolean("notif_asked", false)) return
+        prefs.edit().putBoolean("notif_asked", true).apply()
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    // Called by the dashboard notification settings row.
+    fun requestPhoneNotifications() {
+        if (hasNotificationPermission()) {
+            openPhoneNotificationSettings()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val prefs = notificationPrefs()
+            val asked = prefs.getBoolean("notif_asked", false)
+            if (!asked || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                prefs.edit().putBoolean("notif_asked", true).apply()
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+        openPhoneNotificationSettings()
+    }
+
+    fun openPhoneNotificationSettings() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+        }
     }
 
     private fun sendHotspotRefresh() {
@@ -743,6 +861,24 @@ class AdminActivity : ComponentActivity() {
         @JavascriptInterface
         fun requestHotspotPermission() {
             activity.runOnUiThread { activity.requestHotspotPermission() }
+        }
+
+        @JavascriptInterface
+        fun phoneNotificationState(): String = activity.phoneNotificationState()
+
+        @JavascriptInterface
+        fun requestPhoneNotifications() {
+            activity.runOnUiThread { activity.requestPhoneNotifications() }
+        }
+
+        @JavascriptInterface
+        fun openPhoneNotificationSettings() {
+            activity.runOnUiThread { activity.openPhoneNotificationSettings() }
+        }
+
+        @JavascriptInterface
+        fun sendTestNotification() {
+            activity.runOnUiThread { activity.sendTestNotification() }
         }
 
         @JavascriptInterface

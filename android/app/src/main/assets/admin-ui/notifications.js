@@ -7,8 +7,9 @@
   const BASE_TITLE = document.title;
   const LEVEL = { info: { dot: 'bg-cyan-400', bar: 'border-cyan-400/60', txt: 'text-cyan-300' }, success: { dot: 'bg-emerald-400', bar: 'border-emerald-400/70', txt: 'text-emerald-300' },
     warning: { dot: 'bg-amber-400', bar: 'border-amber-400/70', txt: 'text-amber-300' }, critical: { dot: 'bg-rose-400', bar: 'border-rose-400/80', txt: 'text-rose-300' } };
-  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', admin: null, system: null };
+  const GOTO = { payments: 'paymentsSection', customers: 'clientsSection', outage: 'outageSection', sms: 'smsSection', security: 'secSection', updates: 'updateSection', admin: null, system: null };
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+  const native = window.SynthNative;
 
   let items = [], counts = { unread: 0, unseen: 0, latestRev: 0, topLevel: 'info', byCategory: {} }, cats = [], muted = [], timer = null;
   let open = false, view = { category: null, unread: false }, hasMore = false, booted = false, lastRev = 0;
@@ -58,6 +59,51 @@
     document.title = counts.unread ? `(${counts.unread > 99 ? '99+' : counts.unread}) ${BASE_TITLE}` : BASE_TITLE;
   }
 
+  /* ---------- phone notifications (status bar alerts + launcher badge) ---------- */
+  function paintPhoneNotif() {
+    const row = $('bellPhoneNotif'); if (!row) return;
+    if (!native || typeof native.phoneNotificationState !== 'function') {
+      row.classList.add('hidden'); row.classList.remove('flex'); return;
+    }
+    let state = 'off';
+    try { state = String(native.phoneNotificationState()); } catch { state = 'off'; }
+    const on = state === 'on';
+    row.classList.remove('hidden'); row.classList.add('flex');
+    const pill = $('bellPhoneNotifState');
+    pill.textContent = on ? 'On' : 'Allow';
+    pill.className = 'phone-notif-state shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ' + (on ? 'is-on' : 'is-off');
+    $('bellPhoneNotifHint').textContent = on
+      ? 'Status bar alerts and app badge are on. Tap to manage.'
+      : 'Tap to allow status bar alerts and app badge.';
+    const test = $('bellPhoneTest');
+    if (test) test.classList.toggle('hidden', typeof native.sendTestNotification !== 'function');
+  }
+  $('bellPhoneNotif').onclick = () => {
+    if (!native) return;
+    try {
+      if (typeof native.phoneNotificationState === 'function' && native.phoneNotificationState() === 'on') {
+        if (typeof native.openPhoneNotificationSettings === 'function') native.openPhoneNotificationSettings();
+      } else if (typeof native.requestPhoneNotifications === 'function') {
+        native.requestPhoneNotifications();
+      }
+    } catch { /* row stays useful on the next open */ }
+  };
+  $('bellPhoneTest').onclick = () => {
+    if (!native || typeof native.sendTestNotification !== 'function') return;
+    let state = 'off';
+    try { state = String(native.phoneNotificationState()); } catch { state = 'off'; }
+    if (state !== 'on') {
+      toast('Allow phone notifications first. Tap Phone notifications above.');
+      try { native.requestPhoneNotifications(); } catch { /* row stays useful */ }
+      return;
+    }
+    try {
+      native.sendTestNotification();
+      toast('Test notification sent. Check the top of the screen.');
+    } catch { toast('Could not send the test notification.'); }
+  };
+  window.__synthPhoneNotifChanged = paintPhoneNotif;
+
   /* ---------- list ---------- */
   const passes = (x) => (!view.category || x.category === view.category) && (!view.unread || !x.read);
   function row(x) {
@@ -71,7 +117,7 @@
     if (x.count > 1) title.append(el('span', 'ml-1.5 rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-200', '×' + x.count));
     head.append(title, el('span', 'shrink-0 text-[11px] text-slate-500', ago(x.ts))); head.lastChild.title = absolute(x.ts);
     body.append(head);
-    if (x.message) body.append(el('p', 'mt-0.5 break-words text-xs text-slate-400', x.message));
+    if (x.message) body.append(el('p', `mt-0.5 break-words text-xs text-slate-400 ${x.read ? '' : 'pr-4'}`, x.message));
     const foot = el('div', 'mt-1.5 flex items-center gap-3 text-[11px]');
     foot.append(el('span', lv.txt, cat.label));
     const target = GOTO[x.category];
@@ -100,7 +146,7 @@
       b.onclick = onclick; return b;
     };
     box.append(chip('All', !view.category && !view.unread, () => setView({ category: null, unread: false })), chip('Unread', view.unread, () => setView({ category: view.category, unread: !view.unread }), counts.unread || 0));
-    for (const c of cats) box.append(chip(`${c.icon} ${c.label}`, view.category === c.id, () => setView({ category: view.category === c.id ? null : c.id, unread: view.unread }), counts.byCategory[c.id] || 0));
+    for (const c of cats) box.append(chip(c.label, view.category === c.id, () => setView({ category: view.category === c.id ? null : c.id, unread: view.unread }), counts.byCategory[c.id] || 0));
   }
   function paintMutes() {
     const box = $('bellMutes'); box.replaceChildren();
@@ -149,7 +195,7 @@
     const cat = cats.find((c) => c.id === x.category);
     t.append(el('span', 'text-lg leading-none', cat ? cat.icon : '🔔'));
     const b = el('span', 'min-w-0'); b.append(el('span', 'block text-sm font-bold text-white', x.title)); if (x.message) b.append(el('span', 'mt-0.5 block truncate text-xs text-slate-400', x.message)); t.append(b);
-    t.onclick = () => { t.remove(); openPanel(); };
+    t.onclick = (e) => { e.stopPropagation(); t.remove(); openPanel(); };
     box.append(t); setTimeout(() => t.remove(), 7000);
   }
   async function poll() {
@@ -168,22 +214,30 @@
     } catch { /* offline or locked: try again next tick */ }
   }
   const schedule = () => { clearTimeout(timer); timer = setTimeout(async () => { await poll(); schedule(); }, document.hidden ? 20000 : 4000); };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && booted) { poll(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { paintPhoneNotif(); if (booted) poll(); } });
 
   /* ---------- open / close ---------- */
   async function openPanel() {
     open = true; $('bellPanel').classList.remove('hidden'); $('bellBtn').setAttribute('aria-expanded', 'true'); paintBell();
     try { await fetchView(); } catch (e) { toast(e.message); }
-    paintMutes(); paintAll(); $('bellPanel').focus();
+    setSettings(false); paintMutes(); paintAll(); $('bellPanel').focus();
     try { const d = await api('/notifications/seen', { method: 'POST' }); counts = d.counts; paintBell(); } catch { /* the bell will calm down on the next poll */ }
   }
-  function closePanel() { open = false; $('bellPanel').classList.add('hidden'); $('bellBtn').setAttribute('aria-expanded', 'false'); paintBell(); }
+  function closePanel() { const inside = $('bellPanel').contains(document.activeElement); open = false; $('bellPanel').classList.add('hidden'); $('bellBtn').setAttribute('aria-expanded', 'false'); paintBell(); if (inside) $('bellBtn').focus(); }
   $('bellBtn').onclick = (e) => { e.stopPropagation(); open ? closePanel() : openPanel(); };
   $('bellClose').onclick = closePanel;
   $('bellPanel').addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', () => { if (open) closePanel(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { closePanel(); $('bellBtn').focus(); } });
-  $('bellGear').onclick = () => $('bellSettings').classList.toggle('hidden');
+  function setSettings(show) {
+    $('bellSettings').classList.toggle('hidden', !show);
+    $('bellFilters').classList.toggle('hidden', show);
+    $('bellList').classList.toggle('hidden', show);
+    $('bellGear').classList.toggle('bg-slate-800', show);
+    $('bellGear').setAttribute('aria-expanded', String(show));
+    if (show) paintPhoneNotif();
+  }
+  $('bellGear').onclick = () => setSettings($('bellSettings').classList.contains('hidden'));
 
   $('bellSound').checked = soundOn;
   $('bellSound').onchange = (e) => { soundOn = e.target.checked; store('synthnet:bellSound', soundOn ? '1' : '0'); if (soundOn) { const c = audio(); if (c && c.state === 'suspended') c.resume(); setTimeout(() => chime('success'), 150); } };
@@ -191,7 +245,7 @@
   const boot = async () => {
     booted = false; items = []; lastRev = 0;
     try { await fetchView(); } catch { return; }
-    paintAll(); booted = true; schedule();
+    paintAll(); paintPhoneNotif(); booted = true; schedule();
   };
   A.onStart.push(boot);
   A.onLock.push(() => { clearTimeout(timer); closePanel(); booted = false; document.title = BASE_TITLE; $('bellToasts').replaceChildren(); });

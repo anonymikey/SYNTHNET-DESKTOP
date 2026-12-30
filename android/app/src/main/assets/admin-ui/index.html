@@ -34,6 +34,9 @@
     .n-toast{animation:nToastIn .3s ease-out both}
     .tour-card{position:fixed!important;z-index:2147483647!important;pointer-events:auto;visibility:visible;opacity:1}.tour-card:after{content:"";position:absolute;width:16px;height:16px;background:#0f172a;border-left:1px solid rgba(34,211,238,.4);border-top:1px solid rgba(34,211,238,.4);transform:rotate(45deg);left:var(--arrow-left,42px)}.tour-card[data-placement="bottom"]:after{top:-9px}.tour-card[data-placement="top"]:after{bottom:-9px;transform:rotate(225deg)}
     .n-scroll::-webkit-scrollbar{width:8px}.n-scroll::-webkit-scrollbar-thumb{background:#334155;border-radius:8px}
+    .phone-notif-state{border-color:#334155;background:#1e293b;color:#cbd5e1}
+    .phone-notif-state.is-on{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.14);color:#6ee7b7}
+    .phone-notif-state.is-off{border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.14);color:#a5f3fc}
   </style>
   <style>
     .back-to-top{position:fixed;right:1rem;bottom:1rem;z-index:60;display:grid;place-items:center;width:3rem;height:3rem;border-radius:9999px;border:1px solid rgba(34,211,238,.45);background:linear-gradient(135deg,rgba(15,23,42,.95),rgba(30,41,59,.95));color:#67e8f9;cursor:pointer;box-shadow:0 12px 30px rgba(2,6,23,.55),0 0 0 1px rgba(34,211,238,.12);opacity:0;transform:translateY(18px) scale(.85);pointer-events:none;transition:opacity .28s ease,transform .28s cubic-bezier(.2,.9,.3,1.2),background .2s ease,color .2s ease;backdrop-filter:blur(8px)}
@@ -491,24 +494,29 @@
       </div>
       <p id="posterMsg" class="text-xs text-slate-400 min-h-[1rem]"></p>
     </section>
-    <section id="bellPanel" class="n-panel hidden fixed right-2 top-[3.7rem] z-50 flex max-h-[78vh] w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl shadow-black/60" role="dialog" aria-label="Notifications" tabindex="-1">
+    <section id="bellPanel" class="n-panel hidden fixed right-2 top-[3.7rem] z-50 flex w-[26rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl shadow-black/60" role="dialog" aria-label="Notifications" tabindex="-1">
       <div class="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
         <div class="flex items-center gap-2"><h2 class="font-bold">Notifications</h2><span id="bellCount" class="whitespace-nowrap rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">0 unread</span></div>
         <div class="flex items-center gap-1">
           <button id="bellReadAll" class="whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-slate-800">Mark all read</button>
-          <button id="bellGear" class="rounded-lg px-2 py-1 text-base hover:bg-slate-800" title="Notification settings" aria-label="Notification settings">⚙️</button>
-          <button id="bellClose" class="rounded-lg px-2 py-1 text-base text-slate-400 hover:bg-slate-800" aria-label="Close">✕</button>
+          <button id="bellGear" class="grid place-items-center rounded-lg px-2 py-1 text-slate-300 hover:bg-slate-800" title="Notification settings" aria-label="Notification settings" aria-controls="bellSettings" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+          <button id="bellClose" class="grid place-items-center rounded-lg px-2 py-1 text-base text-slate-400 hover:bg-slate-800" aria-label="Close">✕</button>
         </div>
       </div>
       <div id="bellSettings" class="hidden space-y-3 border-b border-slate-800 bg-slate-950/60 px-4 py-3 text-sm">
         <div class="flex flex-wrap gap-x-5 gap-y-2">
           <label class="flex items-center gap-2"><input id="bellSound" type="checkbox" class="accent-cyan-400">Sound alerts</label>
         </div>
-        <div><p class="mb-1 text-xs text-slate-400">Record these kinds of activity (untick to stop recording a kind):</p><div id="bellMutes" class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs"></div></div>
+        <button id="bellPhoneNotif" type="button" class="hidden w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left">
+          <span class="min-w-0"><span class="block text-xs font-semibold text-slate-200">Phone notifications</span><span id="bellPhoneNotifHint" class="block text-[11px] text-slate-400">Status bar alerts and app badge.</span></span>
+          <span id="bellPhoneNotifState" class="phone-notif-state shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold">Off</span>
+        </button>
+        <button id="bellPhoneTest" type="button" class="hidden w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-xs font-semibold text-cyan-200">Send test notification</button>
+        <div><p class="mb-1 text-xs text-slate-400">Record these kinds of activity (untick to stop recording a kind):</p><div id="bellMutes" class="keep-cols grid grid-cols-2 gap-x-3 gap-y-1 text-xs"></div></div>
         <div class="flex flex-wrap gap-2"><button id="bellClearRead" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs">Clear read items</button><button id="bellClearAll" class="rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs text-rose-200">Clear everything</button></div>
       </div>
-      <div id="bellFilters" class="flex gap-1.5 overflow-x-auto border-b border-slate-800 px-3 py-2 text-xs"></div>
-      <div id="bellList" class="n-scroll min-h-[8rem] flex-1 overflow-y-auto"></div>
+      <div id="bellFilters" class="flex flex-wrap gap-1.5 border-b border-slate-800 px-3 py-2 text-xs"></div>
+      <div id="bellList" class="n-scroll min-h-0 flex-1 overflow-y-auto"></div>
       <div class="border-t border-slate-800 px-4 py-2 text-[11px] text-slate-500">Everything that happens on the platform is recorded here. Times are Nairobi (EAT).</div>
     </section>
     <div id="bellToasts" class="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite"></div>

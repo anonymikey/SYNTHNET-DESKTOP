@@ -29,6 +29,14 @@ class EventsService(context: Context) {
     private val muted = mutableSetOf<String>()
     private var meta = JsonObject(emptyMap())
 
+    /** Called with an unread item when new activity is recorded. The listener must not block. */
+    @Volatile
+    var onActivity: ((JsonObject) -> Unit)? = null
+
+    /** Called when read state or the stored list changes. The listener must not block. */
+    @Volatile
+    var onChanged: (() -> Unit)? = null
+
     companion object {
         const val MAX_ITEMS = 1500
         const val MAX_AGE_MS = 90L * 86400e3.toLong()
@@ -77,19 +85,32 @@ class EventsService(context: Context) {
         try { LocalStore.writeText(file, LocalStore.json.encodeToString(JsonObject.serializer(), root)) } catch (_: Exception) { }
     }
 
-    fun reload() = load()
+    fun reload() {
+        load()
+        fireChanged()
+    }
+
+    private fun fireActivity(item: JsonObject) {
+        if (item.bool("read") == true) return
+        try { onActivity?.invoke(item) } catch (_: Exception) { }
+    }
+
+    private fun fireChanged() {
+        try { onChanged?.invoke() } catch (_: Exception) { }
+    }
 
     private fun clip(s: String?, n: Int): String = (s ?: "").replace(Regex("[\\u0000-\\u001f\\u007f]"), " ").trim().take(n)
 
     fun emit(
         category: String, level: String, title: String, message: String = "",
         silent: Boolean = false, dedupeKey: String? = null, dedupeMs: Long = 600_000L,
-        dedupeMode: String = "merge", ringAt: Int = 0, meta: JsonObject? = null
+        dedupeMode: String = "merge", ringAt: Int = 0, meta: JsonObject? = null,
+        force: Boolean = false, notify: Boolean = true
     ): JsonObject? {
         synchronized(lock) {
             val cat = if (CATEGORY_IDS.contains(category)) category else "system"
             val lvl = if (LEVELS.contains(level)) level else "info"
-            if (muted.contains(cat)) return null
+            if (!force && muted.contains(cat)) return null
             val now = System.currentTimeMillis()
             if (dedupeKey != null) {
                 val prev = items.lastOrNull { it.str("key") == dedupeKey && now - (it.long("ts") ?: 0) < dedupeMs }
@@ -104,6 +125,7 @@ class EventsService(context: Context) {
                     items[items.indexOf(prev)] = updated
                     seq.incrementAndGet()
                     save()
+                    if (notify) fireActivity(updated)
                     return updated
                 }
             }
@@ -123,6 +145,7 @@ class EventsService(context: Context) {
                 items.clear(); items.addAll(kept.takeLast(MAX_ITEMS))
             }
             save()
+            if (notify) fireActivity(item)
             return item
         }
     }
@@ -180,7 +203,10 @@ class EventsService(context: Context) {
                     items[i] = JsonObject(m); n++
                 }
             }
-            if (n > 0) save()
+            if (n > 0) {
+                save()
+                fireChanged()
+            }
             return n
         }
     }
@@ -198,7 +224,9 @@ class EventsService(context: Context) {
             if (scope == "all") { items.clear(); seenId = seq.get() }
             else { items.removeAll { it.bool("read") == true } }
             save()
-            return before - items.size
+            val removed = before - items.size
+            if (removed > 0) fireChanged()
+            return removed
         }
     }
 

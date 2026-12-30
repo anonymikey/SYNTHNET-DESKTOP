@@ -8,6 +8,7 @@ import com.synthnetgo.data.FinanceService
 import com.synthnetgo.data.GreetingService
 import com.synthnetgo.data.HotspotController
 import com.synthnetgo.data.IncomeService
+import com.synthnetgo.data.NativeNotifications
 import com.synthnetgo.data.NotifyService
 import com.synthnetgo.data.OutageService
 import com.synthnetgo.data.PayService
@@ -70,6 +71,7 @@ class PortalServer(private val context: Context) {
     val voucherRepo = VoucherRepository(context)
     val sessionManager = SessionManager()
     val events = EventsService(context)
+    val nativeNotifs = NativeNotifications(context, events)
     val sms = SmsService(context, settings, events)
     val notify = NotifyService(context, portalRepo, voucherRepo, sms)
     val outage = OutageService(context, voucherRepo, sessionManager)
@@ -105,6 +107,7 @@ class PortalServer(private val context: Context) {
         private set
 
     init {
+        nativeNotifs.attach()
         notify.paidSuccesses = { pay.successes() }
     }
 
@@ -689,7 +692,7 @@ class PortalServer(private val context: Context) {
 
                 get("/update") {
                     call.respond(buildJsonObject {
-                        put("currentVersion", "0.0.28")
+                        put("currentVersion", "0.0.29")
                         put("latest", JsonNull); put("updateAvailable", false); put("unavailable", true)
                         put("message", "SynthNetGo updates are delivered as a new APK while the app is in testing.")
                         put("dataDirectory", "Your local SYNTHNET data is kept in the app's private storage during updates.")

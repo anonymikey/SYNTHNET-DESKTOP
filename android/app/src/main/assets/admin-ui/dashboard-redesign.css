@@ -425,9 +425,42 @@ body {
   text-align: center;
   box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
 }
-#bellPanel { top: calc(68px + var(--sn-safe-top)) !important; }
+#bellPanel {
+  top: calc(78px + var(--sn-safe-top)) !important;
+  margin: 0 !important;
+  max-width: calc(100% - 16px) !important;
+  max-height: calc(100vh - 94px - var(--sn-safe-top) - var(--sn-safe-bottom));
+  max-height: calc(100dvh - 94px - var(--sn-safe-top) - var(--sn-safe-bottom));
+}
+#bellPanel > div:first-child { flex-wrap: wrap; row-gap: 6px; flex-shrink: 0; }
+#bellPanel > div:first-child > div:last-child { margin-left: auto; }
+#bellPanel > div:last-child, #bellFilters { flex-shrink: 0; }
+#bellSettings { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#bellFilters { gap: 6px; padding: 8px 12px; }
+#bellFilters button { min-height: 34px; padding: 0 11px; font-size: 11.5px; }
+#bellGear, #bellClose { min-width: 38px; }
+.n-scroll { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .n-scroll::-webkit-scrollbar { width: 8px; }
 .n-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 8px; }
+#bellFilters::-webkit-scrollbar { display: none; }
+#bellToasts {
+  left: 12px;
+  right: 12px;
+  bottom: calc(4.75rem + var(--sn-safe-bottom));
+  width: auto;
+  max-width: none;
+}
+@media (min-width: 744px) {
+  #bellPanel { right: calc((100vw - 720px) / 2 + 12px); }
+  #bellToasts { left: auto; right: calc((100vw - 720px) / 2 + 12px); width: 20rem; }
+}
+@media (max-width: 440px) {
+  #app > header.app-header { gap: 8px; padding: 9px 10px; }
+  .app-title p { font-size: 10px; }
+  .app-header-actions { gap: 6px; }
+  .lock-btn { padding: 0 9px; }
+  .bell { width: 2.45rem; height: 2.45rem; }
+}
 
 /* ---- Small screens ---- */
 @media (max-width: 420px) {
